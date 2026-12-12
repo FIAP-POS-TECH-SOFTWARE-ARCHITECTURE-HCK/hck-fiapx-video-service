@@ -1,0 +1,27 @@
+{
+  "name": "hck-fiapx-video-service",
+  "version": "0.0.1",
+  "private": true,
+  "description": "API de vídeos do FIAP X",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "jest",
+    "test:contratos": "jest src/contratos"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "roots": [
+      "<rootDir>/src"
+    ]
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.12",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "~5.9"
+  }
+}
