@@ -13,6 +13,12 @@ const CODIGOS_HTTP: Record<number, string> = {
 	429: "LIMITE_EXCEDIDO",
 };
 
+/** Erros do body-parser do Express (pelo campo `type`): corpo grande demais ou JSON malformado não são erro interno. */
+const ERROS_CORPO: Record<string, Omit<CorpoErro, "correlacaoId">> = {
+	"entity.too.large": { statusCode: 413, codigo: "CORPO_MUITO_GRANDE", mensagem: "Corpo da requisição maior que o permitido" },
+	"entity.parse.failed": { statusCode: 400, codigo: "DADOS_INVALIDOS", mensagem: "JSON inválido no corpo da requisição" },
+};
+
 function mensagemHttp(excecao: HttpException): string {
 	const corpo = excecao.getResponse();
 	if (typeof corpo === "object" && corpo !== null && "message" in corpo) {
@@ -42,6 +48,8 @@ export class FiltroErros implements ExceptionFilter {
 			const statusCode = excecao.getStatus();
 			return { statusCode, codigo: CODIGOS_HTTP[statusCode] ?? "ERRO_HTTP", mensagem: mensagemHttp(excecao), correlacaoId };
 		}
+		const corpo = ERROS_CORPO[(excecao as { type?: string } | null)?.type ?? ""];
+		if (corpo) return { ...corpo, correlacaoId };
 		this.logger.error(excecao instanceof Error ? excecao.stack : String(excecao));
 		return {
 			statusCode: HttpStatus.INTERNAL_SERVER_ERROR,

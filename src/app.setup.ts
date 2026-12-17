@@ -1,4 +1,5 @@
 import { INestApplication, ValidationError, ValidationPipe } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import helmet from "helmet";
 import { ErroDominio } from "./common/errors/erro-dominio";
 import { FiltroErros } from "./common/errors/filtro-erros";
@@ -17,6 +18,8 @@ export function configurarApp<T extends INestApplication>(app: T): T {
 	app.use(correlacaoMiddleware);
 	app.use(medirRequisicoesMiddleware);
 	app.use(helmet());
+	// Nenhuma rota recebe o arquivo (o upload vai direto ao S3): corpo JSON de até 10 KB basta.
+	(app as unknown as NestExpressApplication).useBodyParser("json", { limit: "10kb" });
 	app.setGlobalPrefix("api", { exclude: ["health", "metrics"] });
 	app.useGlobalPipes(
 		new ValidationPipe({
