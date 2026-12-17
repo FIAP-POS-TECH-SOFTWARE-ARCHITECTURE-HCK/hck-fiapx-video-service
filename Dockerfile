@@ -2,20 +2,25 @@
 
 FROM node:22-alpine AS deps
 WORKDIR /app
+# openssl: exigido pelos engines do Prisma no Alpine.
+RUN apk add --no-cache openssl
 COPY package*.json ./
+COPY prisma ./prisma
 RUN npm ci
 
 FROM deps AS build
 COPY nest-cli.json tsconfig*.json ./
 COPY src ./src
-RUN npm run build && npm prune --omit=dev
+RUN npx prisma generate && npm run build && npm prune --omit=dev
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+RUN apk add --no-cache openssl
 COPY --chown=node:node package*.json ./
 COPY --chown=node:node --from=build /app/node_modules ./node_modules
 COPY --chown=node:node --from=build /app/dist ./dist
+COPY --chown=node:node prisma ./prisma
 COPY --chown=node:node contratos ./contratos
 USER node
 EXPOSE 3002

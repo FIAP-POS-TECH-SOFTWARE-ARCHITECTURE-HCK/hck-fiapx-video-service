@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StatusVideo {
+  AGUARDANDO_UPLOAD
+  NA_FILA
+  PROCESSANDO
+  CONCLUIDO
+  FALHOU
+  EXPIRADO
+}
+
+/// Vídeo de um usuário. `emailUsuario` e `nomeUsuario` vêm do token no registro e servem ao e-mail de falha
+/// publicado a partir da DLQ; a linha é apagada quando o usuário exclui a conta.
+model Video {
+  id                     String      @id @db.Uuid
+  usuarioId              String      @db.Uuid
+  nomeArquivo            String      @db.VarChar(255)
+  extensao               String      @db.VarChar(10)
+  contentType            String      @db.VarChar(255)
+  tamanhoBytes           BigInt
+  status                 StatusVideo
+  tentativas             Int         @default(0)
+  quantidadeFrames       Int?
+  tamanhoZipBytes        BigInt?
+  chaveZip               String?
+  duracaoProcessamentoMs Int?
+  erroCodigo             String?
+  erroMotivo             String?     @db.VarChar(500)
+  emailUsuario           String
+  nomeUsuario            String
+  correlacaoId           String      @db.VarChar(128)
+  criadoEm               DateTime    @default(now())
+  atualizadoEm           DateTime    @updatedAt
+
+  @@index([usuarioId, criadoEm(sort: Desc)])
+  @@index([status, criadoEm])
+}
+
+/// Mensagens já aplicadas (eventoId dos eventos de domínio; `s3:<chave>:<eTag>` dos eventos do S3).
+/// Gravada na mesma transação da mudança de status: a reentrega da mesma mensagem não tem efeito.
+model EventoProcessado {
+  id       String   @id
+  criadoEm DateTime @default(now())
+
+  @@map("evento_processado")
+}
+
+/// Eventos a publicar no SNS, gravados na mesma transação da mudança de estado (padrão outbox).
+model OutboxEvento {
+  id          String    @id @default(uuid()) @db.Uuid
+  eventoId    String    @unique @db.Uuid
+  tipo        String
+  corpo       Json
+  criadoEm    DateTime  @default(now())
+  publicadoEm DateTime?
+
+  @@index([publicadoEm, criadoEm])
+  @@map("outbox_evento")
+}
