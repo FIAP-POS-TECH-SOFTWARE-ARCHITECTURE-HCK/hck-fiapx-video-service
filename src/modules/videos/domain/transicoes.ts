@@ -20,7 +20,7 @@ const FINAL: Record<TipoEventoVideo, Destino> = {
 };
 
 /**
- * Máquina de status do vídeo como tabela (status × evento → destino), igual à do contrato §5.
+ * Máquina de status do vídeo como tabela (status × evento → destino), a mesma documentada no README.
  * A ordem dos eventos não é garantida: `VideoProcessado` antes de `ProcessamentoIniciado` vai direto a CONCLUIDO,
  * e o `ProcessamentoIniciado` que chega depois é ignorado.
  */

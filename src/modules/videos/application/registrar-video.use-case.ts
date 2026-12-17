@@ -47,7 +47,7 @@ export class RegistrarVideoUseCase {
 		await this.videos.criar(video);
 		await this.cache.invalidar(pedido.usuario.id);
 
-		// Metadata conforme o contrato §4: o processador lê daqui os dados do e-mail, sem consultar ninguém.
+		// Metadata do objeto no bucket: o processador lê daqui os dados do e-mail, sem consultar ninguém.
 		const upload = await this.armazenamento.criarUpload({
 			chave: video.chaveUpload,
 			tamanhoMaximo: this.config.tamanhoMaximoBytes,

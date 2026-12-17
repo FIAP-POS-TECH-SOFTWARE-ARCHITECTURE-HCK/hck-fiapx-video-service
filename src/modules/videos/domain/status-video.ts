@@ -1,4 +1,4 @@
-/** Ciclo de vida do vídeo (contrato §5). Os valores são os mesmos gravados no banco e devolvidos pela API. */
+/** Ciclo de vida do vídeo. Os valores são os mesmos gravados no banco e devolvidos pela API. */
 export enum StatusVideo {
 	AGUARDANDO_UPLOAD = "AGUARDANDO_UPLOAD",
 	NA_FILA = "NA_FILA",

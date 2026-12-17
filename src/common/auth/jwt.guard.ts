@@ -20,7 +20,7 @@ export type RequisicaoAutenticada = { headers: Record<string, string | string[] 
 const TOLERANCIA_RELOGIO_SEGUNDOS = 30;
 const naoAutenticado = () => new ErroDominio("NAO_AUTENTICADO", "Token ausente ou inválido", 401);
 
-/** Exige `Authorization: Bearer <JWT RS256>` com iss, aud e exp do contrato §7 e põe o usuário em `req.usuario`. */
+/** Exige `Authorization: Bearer <JWT RS256>` com iss, aud, exp, sub, email e nome do token do auth-service e põe o usuário em `req.usuario`. */
 @Injectable()
 export class JwtGuard implements CanActivate {
 	constructor(

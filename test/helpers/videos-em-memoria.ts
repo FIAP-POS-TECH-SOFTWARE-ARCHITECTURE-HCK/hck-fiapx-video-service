@@ -1,5 +1,8 @@
+import type { EnvelopeEvento } from "../../src/modules/mensageria/envelope";
 import type {
+	Aplicacao,
 	ArmazenamentoVideos,
+	ResultadoEvento,
 	CacheListagem,
 	LinkDownload,
 	PedidoUpload,
@@ -13,6 +16,8 @@ import { Video } from "../../src/modules/videos/domain/video";
 /** Repositório em memória com as mesmas regras do Prisma (filtro por dono, ordem por criadoEm desc, exclusão condicional). */
 export class VideosEmMemoriaRepositorio implements VideosRepositorio {
 	readonly linhas = new Map<string, Video>();
+	readonly eventosProcessados = new Set<string>();
+	readonly outbox: EnvelopeEvento[] = [];
 
 	async criar(video: Video): Promise<void> {
 		this.linhas.set(video.id, Video.restaurar(video.paraDados()));
@@ -35,6 +40,30 @@ export class VideosEmMemoriaRepositorio implements VideosRepositorio {
 		const video = this.linhas.get(id);
 		if (!video || video.usuarioId !== usuarioId || video.status === StatusVideo.PROCESSANDO) return false;
 		return this.linhas.delete(id);
+	}
+
+	async aplicarEvento(
+		chaveEvento: string,
+		alvo: { usuarioId: string; videoId: string },
+		aplicar: (video: Video) => Aplicacao,
+	): Promise<ResultadoEvento> {
+		if (this.eventosProcessados.has(chaveEvento)) return { situacao: "DUPLICADO" };
+		this.eventosProcessados.add(chaveEvento);
+		const atual = this.linhas.get(alvo.videoId);
+		if (!atual || atual.usuarioId !== alvo.usuarioId) return { situacao: "INEXISTENTE" };
+		const video = Video.restaurar(atual.paraDados());
+		const de = video.status;
+		const { resultado, publicar } = aplicar(video);
+		if (resultado === "MUDOU") this.linhas.set(video.id, Video.restaurar(video.paraDados()));
+		if (publicar) this.outbox.push(publicar);
+		return { situacao: "APLICADO", resultado, de, video };
+	}
+
+	async excluirDoUsuario(usuarioId: string, chaveEvento: string): Promise<boolean> {
+		if (this.eventosProcessados.has(chaveEvento)) return false;
+		this.eventosProcessados.add(chaveEvento);
+		for (const [id, video] of this.linhas) if (video.usuarioId === usuarioId) this.linhas.delete(id);
+		return true;
 	}
 
 	/** Atalho de teste: grava o vídeo num status qualquer, com os campos dados. */
