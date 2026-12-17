@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { UploadRecebido } from "../../../contratos/extrair-upload";
 import { criarEnvelope } from "../../mensageria/envelope";
 import type { Video } from "../domain/video";
+import { contarTransicao } from "./contar-transicao";
 import { CACHE_LISTAGEM, type CacheListagem, type ResultadoEvento, VIDEOS_REPOSITORIO, type VideosRepositorio } from "./portas";
 
 export const MOTIVO_ESGOTOU_TENTATIVAS = "Não foi possível processar o vídeo depois de 3 tentativas.";
@@ -51,6 +52,7 @@ export class TratarFalhaDefinitivaUseCase {
 			this.logger.warn({ evento: "dlq.esgotou_tentativas", videoId: upload.videoId });
 			await this.cache.invalidar(upload.usuarioId);
 		}
+		contarTransicao(resultado);
 		return resultado;
 	}
 }

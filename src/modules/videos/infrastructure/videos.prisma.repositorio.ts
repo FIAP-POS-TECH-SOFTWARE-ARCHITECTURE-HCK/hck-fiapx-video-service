@@ -6,6 +6,9 @@ import type { Aplicacao, ResultadoEvento, VideosRepositorio } from "../applicati
 import { StatusVideo } from "../domain/status-video";
 import { type DadosVideo, Video } from "../domain/video";
 
+/** Id da trava (advisory lock) do job de expiração: só uma réplica expira por vez. */
+export const TRAVA_EXPIRACAO = 7001;
+
 export const paraDominio = (linha: LinhaVideo): Video =>
 	Video.restaurar({
 		...linha,
@@ -73,6 +76,24 @@ export class VideosPrismaRepositorio implements VideosRepositorio {
 			if (publicar) await gravarNoOutbox(tx, publicar);
 			return { situacao: "APLICADO", resultado, de, video };
 		});
+	}
+
+	async expirarPendentes(limite: Date): Promise<{ id: string; usuarioId: string }[] | null> {
+		return this.prisma.$transaction(async (tx) => {
+			// Trava de transação: com o pool do Prisma, a de sessão poderia ser liberada em outra conexão.
+			const [{ travou }] = await tx.$queryRaw<{ travou: boolean }[]>`SELECT pg_try_advisory_xact_lock(${TRAVA_EXPIRACAO}) AS travou`;
+			if (!travou) return null;
+			// O filtro por status no próprio UPDATE evita sobrescrever um upload que chegou no mesmo instante.
+			return tx.$queryRaw<{ id: string; usuarioId: string }[]>`
+				UPDATE "Video" SET status = 'EXPIRADO', "atualizadoEm" = now()
+				WHERE status = 'AGUARDANDO_UPLOAD' AND "criadoEm" < ${limite}
+				RETURNING id, "usuarioId"`;
+		});
+	}
+
+	async contarPorStatus(): Promise<Partial<Record<StatusVideo, number>>> {
+		const grupos = await this.prisma.video.groupBy({ by: ["status"], _count: { _all: true } });
+		return Object.fromEntries(grupos.map((g) => [g.status, g._count._all]));
 	}
 
 	async excluirDoUsuario(usuarioId: string, chaveEvento: string): Promise<boolean> {

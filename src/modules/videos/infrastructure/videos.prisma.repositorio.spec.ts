@@ -3,7 +3,7 @@ import type { PrismaService } from "../../../common/prisma/prisma.service";
 import { criarEnvelope } from "../../mensageria/envelope";
 import { StatusVideo } from "../domain/status-video";
 import { Video } from "../domain/video";
-import { paraDominio, paraLinha, VideosPrismaRepositorio } from "./videos.prisma.repositorio";
+import { paraDominio, paraLinha, TRAVA_EXPIRACAO, VideosPrismaRepositorio } from "./videos.prisma.repositorio";
 
 const linha: LinhaVideo = {
 	id: "7d9e4b2c-1f3a-4e5b-8c6d-2b3c4d5e6f70",
@@ -157,6 +157,52 @@ describe("VideosPrismaRepositorio", () => {
 			await expect(repetida.repositorio.excluirDoUsuario("u1", "e1")).resolves.toBe(false);
 			expect(repetida.tx.video.deleteMany).not.toHaveBeenCalled();
 		});
+	});
+
+	describe("expirarPendentes", () => {
+		function comTrava(travou: boolean) {
+			const tx = {
+				$queryRaw: jest
+					.fn()
+					.mockResolvedValueOnce([{ travou }])
+					.mockResolvedValueOnce([{ id: "v1", usuarioId: "u1" }]),
+			};
+			const prisma = { $transaction: jest.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)) };
+			return { tx, repositorio: new VideosPrismaRepositorio(prisma as unknown as PrismaService) };
+		}
+
+		it("com a trava 7001 da transação, expira e devolve os vídeos", async () => {
+			const { tx, repositorio } = comTrava(true);
+			const limite = new Date("2026-12-16T11:00:00Z");
+
+			await expect(repositorio.expirarPendentes(limite)).resolves.toEqual([{ id: "v1", usuarioId: "u1" }]);
+
+			const [trava, valorTrava] = tx.$queryRaw.mock.calls[0] as [TemplateStringsArray, number];
+			expect(trava.join("?")).toContain("pg_try_advisory_xact_lock");
+			expect(valorTrava).toBe(TRAVA_EXPIRACAO);
+			const [update, valorLimite] = tx.$queryRaw.mock.calls[1] as [TemplateStringsArray, Date];
+			expect(update.join("?")).toMatch(/UPDATE "Video" SET status = 'EXPIRADO'.*WHERE status = 'AGUARDANDO_UPLOAD'/s);
+			expect(valorLimite).toBe(limite);
+		});
+
+		it("sem a trava → null, sem UPDATE", async () => {
+			const { tx, repositorio } = comTrava(false);
+
+			await expect(repositorio.expirarPendentes(new Date())).resolves.toBeNull();
+			expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	it("contarPorStatus agrupa por status", async () => {
+		const { prisma, repositorio } = prismaFalso();
+		Object.assign(prisma.video, {
+			groupBy: jest.fn().mockResolvedValue([
+				{ status: "CONCLUIDO", _count: { _all: 3 } },
+				{ status: "FALHOU", _count: { _all: 1 } },
+			]),
+		});
+
+		await expect(repositorio.contarPorStatus()).resolves.toEqual({ CONCLUIDO: 3, FALHOU: 1 });
 	});
 
 	it("excluir só apaga fora de PROCESSANDO e devolve se apagou", async () => {

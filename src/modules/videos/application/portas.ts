@@ -33,6 +33,12 @@ export interface VideosRepositorio {
 	): Promise<ResultadoEvento>;
 	/** Apaga todos os vídeos do usuário e registra `chaveEvento` na mesma transação; false se a chave já foi processada. */
 	excluirDoUsuario(usuarioId: string, chaveEvento: string): Promise<boolean>;
+	/**
+	 * AGUARDANDO_UPLOAD criados antes de `limite` → EXPIRADO, só se conseguir a trava de expiração (uma réplica por vez).
+	 * Devolve os vídeos expirados, ou `null` quando outra réplica está com a trava.
+	 */
+	expirarPendentes(limite: Date): Promise<{ id: string; usuarioId: string }[] | null>;
+	contarPorStatus(): Promise<Partial<Record<StatusVideo, number>>>;
 }
 
 export type UploadPreAssinado = { url: string; campos: Record<string, string> };

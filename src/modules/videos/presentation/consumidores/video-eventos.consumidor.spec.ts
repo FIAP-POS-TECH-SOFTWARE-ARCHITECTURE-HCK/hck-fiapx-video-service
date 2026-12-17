@@ -1,5 +1,7 @@
 import { Logger } from "@nestjs/common";
 import { criarConsumidores, exemplo, USUARIO_EXEMPLO, VIDEO_EXEMPLO } from "../../../../../test/helpers/consumidores-em-memoria";
+import { registroMetricas } from "../../../../common/metrics/metricas";
+import { falhasVideos, transicoesVideos } from "../../../../common/metrics/metricas-video";
 import { StatusVideo } from "../../domain/status-video";
 
 describe("VideoEventosConsumidor", () => {
@@ -60,6 +62,21 @@ describe("VideoEventosConsumidor", () => {
 			erroCodigo: "FORMATO_INVALIDO",
 			erroMotivo: evento.payload.motivo,
 		});
+	});
+
+	it("a transição e a falha entram nas métricas (uma vez, mesmo com reentrega)", async () => {
+		transicoesVideos.reset();
+		falhasVideos.reset();
+		const c = criarConsumidores();
+		c.videoDoExemplo(StatusVideo.PROCESSANDO);
+		const evento = exemplo("VideoFalhou.json");
+
+		await c.eventos.tratar(evento);
+		await c.eventos.tratar(evento);
+
+		const metricas = await registroMetricas.metrics();
+		expect(metricas).toContain('fiapx_videos_transicoes_total{de="PROCESSANDO",para="FALHOU"} 1');
+		expect(metricas).toContain('fiapx_videos_falhas_total{codigo="FORMATO_INVALIDO"} 1');
 	});
 
 	it("mesmo eventoId duas vezes → aplica uma vez só", async () => {

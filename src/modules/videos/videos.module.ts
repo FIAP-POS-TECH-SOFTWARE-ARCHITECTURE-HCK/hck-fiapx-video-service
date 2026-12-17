@@ -8,6 +8,7 @@ import { CONFIG_VIDEOS, lerConfigVideos } from "./application/config-videos";
 import { ConsultarVideoUseCase } from "./application/consultar-video.use-case";
 import { ExcluirDadosUsuarioUseCase } from "./application/excluir-dados-usuario.use-case";
 import { ExcluirVideoUseCase } from "./application/excluir-video.use-case";
+import { ExpirarUploadsPendentesUseCase } from "./application/expirar-uploads-pendentes.use-case";
 import { GerarLinkDownloadUseCase } from "./application/gerar-link-download.use-case";
 import { ListarVideosUseCase } from "./application/listar-videos.use-case";
 import { ARMAZENAMENTO_VIDEOS, CACHE_LISTAGEM, type CacheListagem, VIDEOS_REPOSITORIO } from "./application/portas";
@@ -35,6 +36,7 @@ const CONSUMIDORES = [UploadEventosConsumidor, VideoEventosConsumidor, Processam
 		AplicarEventoProcessamentoUseCase,
 		TratarFalhaDefinitivaUseCase,
 		ExcluirDadosUsuarioUseCase,
+		ExpirarUploadsPendentesUseCase,
 		...CONSUMIDORES,
 		JwtGuard,
 		{ provide: CONFIG_VIDEOS, useFactory: lerConfigVideos },
@@ -47,7 +49,7 @@ const CONSUMIDORES = [UploadEventosConsumidor, VideoEventosConsumidor, Processam
 		},
 		{ provide: CACHE_LISTAGEM, useFactory: () => new CacheListagemRedis(criarClienteRedis()) },
 	],
-	exports: CONSUMIDORES,
+	exports: [...CONSUMIDORES, ExpirarUploadsPendentesUseCase, VIDEOS_REPOSITORIO],
 })
 export class VideosModule implements OnModuleDestroy {
 	constructor(@Inject(CACHE_LISTAGEM) private readonly cache: CacheListagem) {}
