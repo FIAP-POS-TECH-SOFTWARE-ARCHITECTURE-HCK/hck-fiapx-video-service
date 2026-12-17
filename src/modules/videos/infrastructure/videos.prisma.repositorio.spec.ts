@@ -1,5 +1,6 @@
 import type { Video as LinhaVideo } from "@prisma/client";
 import type { PrismaService } from "../../../common/prisma/prisma.service";
+import { criarEnvelope } from "../../mensageria/envelope";
 import { StatusVideo } from "../domain/status-video";
 import { Video } from "../domain/video";
 import { paraDominio, paraLinha, VideosPrismaRepositorio } from "./videos.prisma.repositorio";
@@ -82,6 +83,80 @@ describe("VideosPrismaRepositorio", () => {
 		expect(prisma.video.count).toHaveBeenCalledWith({ where: { usuarioId: "u1" } });
 		expect(itens).toHaveLength(1);
 		expect(total).toBe(1);
+	});
+
+	describe("aplicarEvento (transação falsa)", () => {
+		function comTransacao(opcoes: { chaveNova: boolean; existe: boolean; status?: StatusVideo }) {
+			const tx = {
+				$executeRaw: jest.fn().mockResolvedValue(opcoes.chaveNova ? 1 : 0),
+				$queryRaw: jest.fn().mockResolvedValue(opcoes.existe ? [{ id: linha.id }] : []),
+				video: {
+					findUnique: jest.fn().mockResolvedValue({ ...linha, status: opcoes.status ?? "NA_FILA" }),
+					update: jest.fn(),
+					deleteMany: jest.fn(),
+				},
+				outboxEvento: { create: jest.fn() },
+			};
+			const prisma = { $transaction: jest.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)) };
+			return { tx, repositorio: new VideosPrismaRepositorio(prisma as unknown as PrismaService) };
+		}
+		const alvo = { usuarioId: linha.usuarioId, videoId: linha.id };
+
+		it("chave já registrada → DUPLICADO, sem ler o vídeo", async () => {
+			const { tx, repositorio } = comTransacao({ chaveNova: false, existe: true });
+			const aplicar = jest.fn();
+
+			await expect(repositorio.aplicarEvento("e1", alvo, aplicar)).resolves.toEqual({ situacao: "DUPLICADO" });
+			expect(aplicar).not.toHaveBeenCalled();
+			expect(tx.$queryRaw).not.toHaveBeenCalled();
+		});
+
+		it("vídeo não encontrado (ou de outro usuário) → INEXISTENTE", async () => {
+			const { repositorio } = comTransacao({ chaveNova: true, existe: false });
+
+			await expect(repositorio.aplicarEvento("e1", alvo, jest.fn())).resolves.toEqual({ situacao: "INEXISTENTE" });
+		});
+
+		it("transição que muda → grava a linha (sem trocar o id) e o evento no outbox", async () => {
+			const { tx, repositorio } = comTransacao({ chaveNova: true, existe: true, status: StatusVideo.NA_FILA });
+			const evento = criarEnvelope("UsuarioExcluido", { usuarioId: linha.usuarioId }, "video", "c1");
+
+			const resultado = await repositorio.aplicarEvento("e1", alvo, (video) => ({
+				resultado: video.transicionar({ tipo: "VideoFalhou", codigo: "SEM_FRAMES", motivo: "Sem frames." }),
+				publicar: evento,
+			}));
+
+			expect(resultado).toMatchObject({ situacao: "APLICADO", resultado: "MUDOU", de: StatusVideo.NA_FILA });
+			const update = tx.video.update.mock.calls[0][0];
+			expect(update.where).toEqual({ id: linha.id });
+			expect(update.data).not.toHaveProperty("id");
+			expect(update.data).toMatchObject({ status: "FALHOU", erroCodigo: "SEM_FRAMES", tamanhoBytes: 1048576n });
+			expect(tx.outboxEvento.create).toHaveBeenCalledWith({
+				data: { eventoId: evento.eventoId, tipo: "UsuarioExcluido", corpo: evento },
+			});
+		});
+
+		it("transição ignorada → não grava nada além da chave", async () => {
+			const { tx, repositorio } = comTransacao({ chaveNova: true, existe: true, status: StatusVideo.CONCLUIDO });
+
+			const resultado = await repositorio.aplicarEvento("e1", alvo, (video) => ({
+				resultado: video.transicionar({ tipo: "Expirou" }),
+			}));
+
+			expect(resultado).toMatchObject({ situacao: "APLICADO", resultado: "IGNORADO" });
+			expect(tx.video.update).not.toHaveBeenCalled();
+			expect(tx.outboxEvento.create).not.toHaveBeenCalled();
+		});
+
+		it("excluirDoUsuario apaga todos os vídeos do usuário só na primeira entrega", async () => {
+			const nova = comTransacao({ chaveNova: true, existe: true });
+			await expect(nova.repositorio.excluirDoUsuario("u1", "e1")).resolves.toBe(true);
+			expect(nova.tx.video.deleteMany).toHaveBeenCalledWith({ where: { usuarioId: "u1" } });
+
+			const repetida = comTransacao({ chaveNova: false, existe: true });
+			await expect(repetida.repositorio.excluirDoUsuario("u1", "e1")).resolves.toBe(false);
+			expect(repetida.tx.video.deleteMany).not.toHaveBeenCalled();
+		});
 	});
 
 	it("excluir só apaga fora de PROCESSANDO e devolve se apagou", async () => {

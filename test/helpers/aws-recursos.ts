@@ -31,7 +31,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { criarClienteAws } from "../../src/common/aws/criar-cliente-aws";
 
-// Topologia de mensageria e layout do bucket (contrato §1 e §4). Os mesmos recursos de scripts/aws-local.sh.
+// Topologia de mensageria e layout do bucket do contrato entre os serviços. Os mesmos recursos de scripts/aws-local.sh.
 
 const QUATRO_DIAS = "345600";
 const CATORZE_DIAS = "1209600";

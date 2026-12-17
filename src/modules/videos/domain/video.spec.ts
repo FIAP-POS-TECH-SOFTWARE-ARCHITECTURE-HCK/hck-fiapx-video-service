@@ -35,7 +35,7 @@ function videoEm(status: StatusVideo, ajustes: Partial<DadosVideo> = {}): Video 
 	return Video.restaurar({ ...novo.paraDados(), status, ...ajustes });
 }
 
-// Tabela do contrato §5: [status, evento, resultado, status final]. "—" e "ignora" não mudam nada.
+// Tabela de status do vídeo: [status, evento, resultado, status final]. "—" e "ignora" não mudam nada.
 const TABELA: [StatusVideo, EventoVideo["tipo"], "MUDOU" | "IGNORADO", StatusVideo][] = [
 	[AGUARDANDO_UPLOAD, "UploadRecebido", "MUDOU", NA_FILA],
 	[AGUARDANDO_UPLOAD, "ProcessamentoIniciado", "MUDOU", PROCESSANDO],

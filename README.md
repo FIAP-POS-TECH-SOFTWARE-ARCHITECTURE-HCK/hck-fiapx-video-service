@@ -39,6 +39,33 @@ curl -s -X POST "$URL" $(jq -r '.upload.campos | to_entries[] | "-F \(.key)=\(.v
 A listagem fica no Redis por 30 s (`fiapx:videos:<usuarioId>:<pagina>:<tamanho>`) e é invalidada a cada mudança nos vídeos
 do usuário. Com o Redis fora do ar, a listagem lê do banco e o log avisa `cache indisponível` no máximo uma vez por minuto.
 
+## Eventos
+
+| Fila                                | O que chega                                                           | Efeito                                                                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `hck-fiapx-upload-eventos-<env>`    | evento do S3 (`ObjectCreated` em `uploads/`)                          | `AGUARDANDO_UPLOAD` → `NA_FILA`; upload sem registro ou depois de `EXPIRADO` tem o objeto apagado                           |
+| `hck-fiapx-video-eventos-<env>`     | `ProcessamentoIniciado`, `VideoProcessado`, `VideoFalhou` (processor) | status pela máquina de status (abaixo); `VideoProcessado` de vídeo excluído apaga o zip órfão                               |
+|                                     | `UsuarioExcluido` (auth)                                              | apaga registros, `uploads/<usuarioId>/`, `zips/<usuarioId>/` e o cache                                                      |
+| `hck-fiapx-processamento-<env>-dlq` | evento do S3 que o processador não conseguiu tratar em 3 tentativas   | `FALHOU`/`ESGOTOU_TENTATIVAS` e `VideoFalhou` (com e-mail, nome e nome do arquivo) publicado pelo outbox para a notificação |
+
+Cada mensagem é aplicada uma vez só: a chave (`eventoId`, `s3:<chave>:<eTag>` ou `dlq:<chave>:<eTag>`) é gravada em
+`evento_processado` na mesma transação da mudança de status e do outbox, com a linha do vídeo travada. A ordem não importa:
+`VideoProcessado` antes de `ProcessamentoIniciado` conclui, e o início que chega depois é ignorado. Evento fora do contrato
+volta para a fila e, esgotado o redrive, vai para a DLQ; `s3:TestEvent` e chave fora do padrão são descartados com log.
+
+### Status do vídeo
+
+| De / evento         | Upload no S3 | `ProcessamentoIniciado` | `VideoProcessado` | `VideoFalhou` | Expiração (1 h) | `DELETE`          |
+| ------------------- | ------------ | ----------------------- | ----------------- | ------------- | --------------- | ----------------- |
+| `AGUARDANDO_UPLOAD` | `NA_FILA`    | `PROCESSANDO`           | `CONCLUIDO`       | `FALHOU`      | `EXPIRADO`      | apaga             |
+| `NA_FILA`           | —            | `PROCESSANDO`           | `CONCLUIDO`       | `FALHOU`      | —               | apaga             |
+| `PROCESSANDO`       | —            | — (tentativa + 1)       | `CONCLUIDO`       | `FALHOU`      | —               | 409               |
+| `CONCLUIDO`         | —            | ignora                  | ignora            | ignora        | —               | apaga (zip junto) |
+| `FALHOU`            | —            | ignora                  | ignora            | ignora        | —               | apaga             |
+| `EXPIRADO`          | ignora       | ignora                  | ignora            | ignora        | —               | apaga             |
+
+A tabela está em `src/modules/videos/domain/transicoes.ts` como dado, e cada célula tem teste.
+
 ## Rodar local
 
 ```bash
@@ -55,7 +82,7 @@ O token vem do auth-service rodando em `http://localhost:3001` (`JWKS_URL` e `JW
 ## Testes
 
 - `npm run test:cov`: unitários, HTTP e BDD (`test/bdd/features`), cobertura mínima de 80%;
-- `npm run test:integracao`: Postgres, Redis e MiniStack com Testcontainers (Docker ligado), incluindo o POST real no S3 e o
-  formulário adulterado;
+- `npm run test:integracao`: Postgres, Redis e MiniStack com Testcontainers (Docker ligado), incluindo o POST real no S3, o
+  formulário adulterado e o BDD do ciclo do vídeo (`test/bdd/features/ciclo-video.feature`, com o processador simulado);
 - `npm run test:contratos`: exemplos e schemas de `contratos/`;
 - `npm run db:schema`: regenera `db/schema.sql` a partir do `prisma/schema.prisma`.

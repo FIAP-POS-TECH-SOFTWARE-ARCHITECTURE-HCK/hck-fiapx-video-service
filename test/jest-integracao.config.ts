@@ -10,6 +10,7 @@ const config: Config = {
 	testEnvironment: "node",
 	maxWorkers: 1,
 	testTimeout: 180_000,
+	setupFiles: ["<rootDir>/test/integracao/ambiente.ts"],
 	collectCoverageFrom: ["src/**/*.ts", "!src/**/*.spec.ts", "!src/main.ts", "!src/**/*.module.ts"],
 	coverageDirectory: "coverage-integracao",
 };

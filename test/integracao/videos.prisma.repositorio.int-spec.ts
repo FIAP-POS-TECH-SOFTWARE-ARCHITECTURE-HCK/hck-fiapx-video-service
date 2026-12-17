@@ -1,5 +1,6 @@
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { PrismaService } from "../../src/common/prisma/prisma.service";
+import { criarEnvelope } from "../../src/modules/mensageria/envelope";
 import { StatusVideo } from "../../src/modules/videos/domain/status-video";
 import { Video } from "../../src/modules/videos/domain/video";
 import { VideosPrismaRepositorio } from "../../src/modules/videos/infrastructure/videos.prisma.repositorio";
@@ -69,6 +70,84 @@ describe("VideosPrismaRepositorio no Postgres", () => {
 		expect(primeira.total).toBe(3);
 		expect(primeira.itens.map((v) => v.id)).toEqual([videos[1].id, videos[2].id]);
 		expect(segunda.itens.map((v) => v.id)).toEqual([videos[0].id]);
+	});
+
+	it("aplicarEvento: mudança, chave e outbox na mesma transação; a mesma chave de novo não tem efeito", async () => {
+		const video = novo(MARIA, new Date());
+		await repositorio.criar(video);
+		const alvo = { usuarioId: MARIA.id, videoId: video.id };
+		const evento = criarEnvelope("UsuarioExcluido", { usuarioId: MARIA.id }, "video", "c1");
+		const aplicar = (v: Video) => ({ resultado: v.transicionar({ tipo: "UploadRecebido" }), publicar: evento });
+
+		const primeira = await repositorio.aplicarEvento("s3:chave:etag", alvo, aplicar);
+		const segunda = await repositorio.aplicarEvento("s3:chave:etag", alvo, aplicar);
+
+		expect(primeira).toMatchObject({ situacao: "APLICADO", resultado: "MUDOU", de: StatusVideo.AGUARDANDO_UPLOAD });
+		expect(segunda).toEqual({ situacao: "DUPLICADO" });
+		expect((await repositorio.buscar(MARIA.id, video.id))!.status).toBe(StatusVideo.NA_FILA);
+		expect(await prisma.eventoProcessado.count({ where: { id: "s3:chave:etag" } })).toBe(1);
+		expect(await prisma.outboxEvento.count({ where: { eventoId: evento.eventoId } })).toBe(1);
+	});
+
+	it("aplicarEvento: falha no meio desfaz tudo, inclusive a chave (a reentrega tenta de novo)", async () => {
+		const video = novo(MARIA, new Date());
+		await repositorio.criar(video);
+		const alvo = { usuarioId: MARIA.id, videoId: video.id };
+		const foraDoContrato = criarEnvelope("UsuarioExcluido", { usuarioId: "nao-e-uuid" }, "video", "c1");
+
+		await expect(
+			repositorio.aplicarEvento("evento-x", alvo, (v) => ({
+				resultado: v.transicionar({ tipo: "UploadRecebido" }),
+				publicar: foraDoContrato,
+			})),
+		).rejects.toThrow("fora do contrato");
+
+		expect((await repositorio.buscar(MARIA.id, video.id))!.status).toBe(StatusVideo.AGUARDANDO_UPLOAD);
+		expect(await prisma.eventoProcessado.count({ where: { id: "evento-x" } })).toBe(0);
+	});
+
+	it("aplicarEvento: dois eventos ao mesmo tempo no mesmo vídeo não se sobrescrevem (linha travada)", async () => {
+		const video = novo(MARIA, new Date());
+		await repositorio.criar(video);
+		const alvo = { usuarioId: MARIA.id, videoId: video.id };
+
+		await Promise.all([
+			repositorio.aplicarEvento("upload", alvo, (v) => ({ resultado: v.transicionar({ tipo: "UploadRecebido" }) })),
+			repositorio.aplicarEvento("processado", alvo, (v) => ({
+				resultado: v.transicionar({
+					tipo: "VideoProcessado",
+					chaveZip: "zips/a/b.zip",
+					tamanhoZipBytes: 10,
+					quantidadeFrames: 1,
+					duracaoProcessamentoMs: 1,
+				}),
+			})),
+		]);
+
+		expect((await repositorio.buscar(MARIA.id, video.id))!.status).toBe(StatusVideo.CONCLUIDO);
+	});
+
+	it("aplicarEvento: vídeo de outro usuário é INEXISTENTE", async () => {
+		const video = novo(MARIA, new Date());
+		await repositorio.criar(video);
+
+		await expect(
+			repositorio.aplicarEvento("e-outro", { usuarioId: JOAO.id, videoId: video.id }, (v) => ({
+				resultado: v.transicionar({ tipo: "UploadRecebido" }),
+			})),
+		).resolves.toEqual({ situacao: "INEXISTENTE" });
+	});
+
+	it("excluirDoUsuario apaga só os vídeos do usuário, uma vez por evento", async () => {
+		const deMaria = [novo(MARIA, new Date()), novo(MARIA, new Date())];
+		const deJoao = novo(JOAO, new Date());
+		for (const v of [...deMaria, deJoao]) await repositorio.criar(v);
+
+		await expect(repositorio.excluirDoUsuario(MARIA.id, "evento-exclusao")).resolves.toBe(true);
+		await expect(repositorio.excluirDoUsuario(MARIA.id, "evento-exclusao")).resolves.toBe(false);
+
+		expect((await repositorio.listar(MARIA.id, 1, 10)).total).toBe(0);
+		expect((await repositorio.listar(JOAO.id, 1, 10)).total).toBe(1);
 	});
 
 	it("excluir não apaga em PROCESSANDO nem vídeo de outro usuário", async () => {

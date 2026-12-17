@@ -1,7 +1,7 @@
 import type { StatusVideo } from "../domain/status-video";
 import type { Video } from "../domain/video";
 
-/** Formatos de resposta do contrato §6. */
+/** Formatos de resposta da API (`VideoResumo` na listagem, `VideoDetalhe` na consulta). */
 export type VideoResumo = {
 	id: string;
 	nomeArquivo: string;
