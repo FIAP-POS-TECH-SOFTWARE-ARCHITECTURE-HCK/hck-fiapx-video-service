@@ -66,6 +66,29 @@ volta para a fila e, esgotado o redrive, vai para a DLQ; `s3:TestEvent` e chave 
 
 A tabela está em `src/modules/videos/domain/transicoes.ts` como dado, e cada célula tem teste.
 
+### Expiração
+
+A cada 5 minutos, um job marca como `EXPIRADO` os vídeos em `AGUARDANDO_UPLOAD` há mais de `PRAZO_UPLOAD_MINUTOS` (padrão 60).
+Com várias réplicas, só uma roda por vez: o job pega `pg_try_advisory_xact_lock` e as outras pulam a rodada. O cache da
+listagem de cada dono é invalidado. Um upload que chega depois da expiração é apagado do bucket.
+
+## Métricas
+
+Em `GET /metrics`, além das métricas padrão do Node e do HTTP:
+
+| Métrica                         | Tipo    | Labels       | O que mede                                                  |
+| ------------------------------- | ------- | ------------ | ----------------------------------------------------------- |
+| `fiapx_videos_transicoes_total` | counter | `de`, `para` | mudanças de status aplicadas (eventos e expiração)          |
+| `fiapx_videos_falhas_total`     | counter | `codigo`     | vídeos que terminaram em `FALHOU`, por código da falha      |
+| `fiapx_videos_por_status`       | gauge   | `status`     | quantidade de vídeos em cada status, atualizada a cada 30 s |
+
+## Deploy
+
+`k8s/base` tem Deployment (2 réplicas, porta 3002), Service, HPA (2 a 6 réplicas, CPU 70%), Ingress em `/api/videos` e
+ServiceMonitor; `k8s/overlays/{homolog,prod}` trocam o namespace. O workflow `cd.yml` roda em push na `develop` (homolog) e
+na `main` (prod), aplica as migrations e monta o Secret a partir do SSM (`/fiapx/{ambiente}/...`). Fica desligado até
+`vars.AWS_HABILITADO` ser `true`.
+
 ## Rodar local
 
 ```bash

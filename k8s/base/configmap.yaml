@@ -1,0 +1,17 @@
+# Segredos e valores por ambiente (banco, Redis, issuer do JWT, bucket, tópico e filas) vêm do SSM
+# no Secret hck-fiapx-video-service-secrets, criado pelo CD.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hck-fiapx-video-service-config
+  labels:
+    app: hck-fiapx-video-service
+data:
+  PORT: "3002"
+  AWS_REGION: us-east-1
+  LOG_LEVEL: info
+  OUTBOX_INTERVALO_MS: "2000"
+  # JWKS do auth-service pelo Service do cluster (o issuer continua sendo a URL pública do gateway).
+  JWKS_URL: http://hck-fiapx-auth-service/api/auth/.well-known/jwks.json
+  TAMANHO_MAXIMO_BYTES: "524288000"
+  PRAZO_UPLOAD_MINUTOS: "60"

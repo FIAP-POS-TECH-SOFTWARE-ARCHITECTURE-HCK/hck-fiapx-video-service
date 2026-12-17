@@ -1,0 +1,15 @@
+# Dentro do cluster: http://hck-fiapx-video-service/api/videos (rotas do BFF da web).
+apiVersion: v1
+kind: Service
+metadata:
+  name: hck-fiapx-video-service
+  labels:
+    app: hck-fiapx-video-service
+spec:
+  type: ClusterIP
+  selector:
+    app: hck-fiapx-video-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

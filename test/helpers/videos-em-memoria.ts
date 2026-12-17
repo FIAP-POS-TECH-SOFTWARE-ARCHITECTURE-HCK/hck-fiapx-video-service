@@ -66,6 +66,28 @@ export class VideosEmMemoriaRepositorio implements VideosRepositorio {
 		return true;
 	}
 
+	/** Simula outra réplica segurando a trava de expiração. */
+	travaOcupada = false;
+
+	async expirarPendentes(limite: Date): Promise<{ id: string; usuarioId: string }[] | null> {
+		if (this.travaOcupada) return null;
+		const expirados: { id: string; usuarioId: string }[] = [];
+		for (const video of this.linhas.values()) {
+			const d = video.paraDados();
+			if (d.status === StatusVideo.AGUARDANDO_UPLOAD && d.criadoEm < limite) {
+				this.linhas.set(d.id, Video.restaurar({ ...d, status: StatusVideo.EXPIRADO, atualizadoEm: new Date() }));
+				expirados.push({ id: d.id, usuarioId: d.usuarioId });
+			}
+		}
+		return expirados;
+	}
+
+	async contarPorStatus(): Promise<Partial<Record<StatusVideo, number>>> {
+		const contagem: Partial<Record<StatusVideo, number>> = {};
+		for (const video of this.linhas.values()) contagem[video.status] = (contagem[video.status] ?? 0) + 1;
+		return contagem;
+	}
+
 	/** Atalho de teste: grava o vídeo num status qualquer, com os campos dados. */
 	colocar(video: Video, ajustes: Partial<ReturnType<Video["paraDados"]>> = {}): Video {
 		const final = Video.restaurar({ ...video.paraDados(), ...ajustes });

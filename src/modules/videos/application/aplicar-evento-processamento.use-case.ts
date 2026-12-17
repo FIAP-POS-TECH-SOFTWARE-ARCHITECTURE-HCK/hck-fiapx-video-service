@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { EnvelopeEvento } from "../../mensageria/envelope";
+import { contarTransicao } from "./contar-transicao";
 import type { CodigoFalha, EventoVideo } from "../domain/status-video";
 import {
 	ARMAZENAMENTO_VIDEOS,
@@ -71,6 +72,7 @@ export class AplicarEventoProcessamentoUseCase {
 		} else if (resultado.situacao === "APLICADO" && resultado.resultado === "MUDOU") {
 			await this.cache.invalidar(usuarioId);
 		}
+		contarTransicao(resultado);
 		return resultado;
 	}
 }

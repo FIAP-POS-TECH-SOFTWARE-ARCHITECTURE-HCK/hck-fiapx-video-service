@@ -150,6 +150,44 @@ describe("VideosPrismaRepositorio no Postgres", () => {
 		expect((await repositorio.listar(JOAO.id, 1, 10)).total).toBe(1);
 	});
 
+	it("expirarPendentes: só AGUARDANDO_UPLOAD criado antes do limite", async () => {
+		const limite = new Date("2026-12-16T11:00:00Z");
+		const vencido = novo(MARIA, new Date("2026-12-16T10:59:00Z"));
+		const noPrazo = novo(MARIA, new Date("2026-12-16T11:01:00Z"));
+		const naFila = novo(JOAO, new Date("2026-12-16T09:00:00Z"));
+		naFila.transicionar({ tipo: "UploadRecebido" });
+		for (const v of [vencido, noPrazo, naFila]) await repositorio.criar(v);
+
+		await expect(repositorio.expirarPendentes(limite)).resolves.toEqual([{ id: vencido.id, usuarioId: MARIA.id }]);
+
+		expect((await repositorio.buscar(MARIA.id, vencido.id))!.status).toBe(StatusVideo.EXPIRADO);
+		expect((await repositorio.buscar(MARIA.id, noPrazo.id))!.status).toBe(StatusVideo.AGUARDANDO_UPLOAD);
+		expect((await repositorio.buscar(JOAO.id, naFila.id))!.status).toBe(StatusVideo.NA_FILA);
+		await expect(repositorio.contarPorStatus()).resolves.toEqual({ EXPIRADO: 1, AGUARDANDO_UPLOAD: 1, NA_FILA: 1 });
+	});
+
+	it("expirarPendentes: com a trava 7001 em outra conexão (outra réplica) não expira nada", async () => {
+		const vencido = novo(MARIA, new Date("2026-12-01T00:00:00Z"));
+		await repositorio.criar(vencido);
+		let liberar!: () => void;
+		const segurando = new Promise<void>((r) => (liberar = r));
+		let travou!: () => void;
+		const travada = new Promise<void>((r) => (travou = r));
+		const outraReplica = prisma.$transaction(async (tx) => {
+			await tx.$executeRaw`SELECT pg_advisory_xact_lock(7001)`;
+			travou();
+			await segurando;
+		});
+		await travada;
+
+		await expect(repositorio.expirarPendentes(new Date())).resolves.toBeNull();
+		liberar();
+		await outraReplica;
+
+		expect((await repositorio.buscar(MARIA.id, vencido.id))!.status).toBe(StatusVideo.AGUARDANDO_UPLOAD);
+		await expect(repositorio.expirarPendentes(new Date())).resolves.toHaveLength(1);
+	});
+
 	it("excluir não apaga em PROCESSANDO nem vídeo de outro usuário", async () => {
 		const processando = novo(MARIA, new Date());
 		processando.transicionar({ tipo: "ProcessamentoIniciado", tentativa: 1 });

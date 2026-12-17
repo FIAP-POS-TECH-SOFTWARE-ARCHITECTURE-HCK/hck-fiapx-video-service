@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { UploadRecebido } from "../../../contratos/extrair-upload";
+import { contarTransicao } from "./contar-transicao";
 import { StatusVideo } from "../domain/status-video";
 import {
 	ARMAZENAMENTO_VIDEOS,
@@ -41,6 +42,7 @@ export class AplicarEventoUploadUseCase {
 			}
 			if (resultado.resultado === "MUDOU") await this.cache.invalidar(upload.usuarioId);
 		}
+		contarTransicao(resultado);
 		return resultado;
 	}
 }

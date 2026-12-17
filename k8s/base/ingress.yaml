@@ -1,0 +1,19 @@
+# O gateway chega no ingress-nginx; /api/videos vem para cá sem reescrever o caminho (prefixo global /api no Nest).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hck-fiapx-video-service
+  labels:
+    app: hck-fiapx-video-service
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /api/videos
+            pathType: Prefix
+            backend:
+              service:
+                name: hck-fiapx-video-service
+                port:
+                  name: http
