@@ -4,7 +4,7 @@ import { generateKeyPairSync, type KeyObject } from "node:crypto";
 export const ISSUER_TESTE = "http://localhost:3001/api/auth";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-const jwkPublico: JWK = { ...publicKey.export({ format: "jwk" }), kid: "chave-teste", alg: "RS256", use: "sig" };
+const jwkPublico = { ...publicKey.export({ format: "jwk" }), kid: "chave-teste", alg: "RS256", use: "sig" } as JWK;
 
 /** JWKS com a chave pública de teste: substitui o JWKS remoto do auth-service. */
 export const chaveVerificacaoTeste = createLocalJWKSet({ keys: [jwkPublico] });
