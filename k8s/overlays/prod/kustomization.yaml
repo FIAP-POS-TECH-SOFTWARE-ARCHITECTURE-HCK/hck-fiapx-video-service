@@ -6,3 +6,12 @@ resources:
 # O CD troca a imagem por <registro ECR>/hck-fiapx-video-service:prod-<sha> (kustomize edit set image).
 images:
   - name: hck-fiapx-video-service
+# Um só ingress-nginx atende homolog e prod com os mesmos caminhos: o host separa os
+# ambientes. O API Gateway do ambiente manda este Host (hck-fiapx-infra-k8s/gateway).
+patches:
+  - target:
+      kind: Ingress
+    patch: |-
+      - op: add
+        path: /spec/rules/0/host
+        value: prod.fiapx.interno
