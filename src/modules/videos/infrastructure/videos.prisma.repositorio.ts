@@ -91,6 +91,19 @@ export class VideosPrismaRepositorio implements VideosRepositorio {
 		});
 	}
 
+	async executarComTrava(chave: number, fn: () => Promise<void>): Promise<boolean> {
+		// Transação longa o bastante para as chamadas à AWS de `fn`; a trava some quando ela termina.
+		return this.prisma.$transaction(
+			async (tx) => {
+				const [{ travou }] = await tx.$queryRaw<{ travou: boolean }[]>`SELECT pg_try_advisory_xact_lock(${chave}) AS travou`;
+				if (!travou) return false;
+				await fn();
+				return true;
+			},
+			{ timeout: 30_000 },
+		);
+	}
+
 	async contarPorStatus(): Promise<Partial<Record<StatusVideo, number>>> {
 		const grupos = await this.prisma.video.groupBy({ by: ["status"], _count: { _all: true } });
 		return Object.fromEntries(grupos.map((g) => [g.status, g._count._all]));

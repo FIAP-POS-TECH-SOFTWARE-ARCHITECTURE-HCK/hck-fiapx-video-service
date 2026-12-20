@@ -193,6 +193,34 @@ describe("VideosPrismaRepositorio", () => {
 		});
 	});
 
+	describe("executarComTrava", () => {
+		function comTrava(travou: boolean) {
+			const tx = { $queryRaw: jest.fn().mockResolvedValue([{ travou }]) };
+			const prisma = { $transaction: jest.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)) };
+			return { tx, repositorio: new VideosPrismaRepositorio(prisma as unknown as PrismaService) };
+		}
+
+		it("com a trava, roda a função e devolve true", async () => {
+			const { tx, repositorio } = comTrava(true);
+			const fn = jest.fn().mockResolvedValue(undefined);
+
+			await expect(repositorio.executarComTrava(7002, fn)).resolves.toBe(true);
+
+			const [sql, chave] = tx.$queryRaw.mock.calls[0] as [TemplateStringsArray, number];
+			expect(sql.join("?")).toContain("pg_try_advisory_xact_lock");
+			expect(chave).toBe(7002);
+			expect(fn).toHaveBeenCalledTimes(1);
+		});
+
+		it("sem a trava, não roda e devolve false", async () => {
+			const { repositorio } = comTrava(false);
+			const fn = jest.fn();
+
+			await expect(repositorio.executarComTrava(7002, fn)).resolves.toBe(false);
+			expect(fn).not.toHaveBeenCalled();
+		});
+	});
+
 	it("contarPorStatus agrupa por status", async () => {
 		const { prisma, repositorio } = prismaFalso();
 		Object.assign(prisma.video, {
