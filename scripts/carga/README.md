@@ -15,7 +15,7 @@ Saídas: checks `todos CONCLUIDO`, `nenhum FALHOU`, `nenhuma requisição 5xx`; 
 
 - [k6](https://k6.io/docs/get-started/installation/) (ou `docker run grafana/k6`, montando esta pasta em `/s`).
 - ffmpeg (só para gerar os vídeos).
-- URL do gateway do ambiente (output do Terraform da spec 11), sem barra no final.
+- URL do gateway do ambiente (output do Terraform do gateway), sem barra no final.
 
 ## Rodar
 
@@ -35,7 +35,7 @@ docker run --rm -v "$PWD:/s" -w /s grafana/k6 run -e GATEWAY_URL=https://<gatewa
 ### Homolog e prod
 
 - **Homolog:** `GATEWAY_URL` do gateway de homolog, `QUANTIDADE=20`. Esperado: 20/20 `CONCLUIDO`, DLQ = 0.
-- **Prod:** `GATEWAY_URL` do gateway de prod, `QUANTIDADE=50` (max 10 pods do processor). ⏸ **Fase AWS:** os 50 em prod só rodam depois do deploy no Lab AWS, e os números e prints vão para a doc (spec 14).
+- **Prod:** `GATEWAY_URL` do gateway de prod, `QUANTIDADE=50` (max 10 pods do processor). ⏸ **Fase AWS:** os 50 em prod só rodam depois do deploy no Lab AWS, e os números e prints vão para a documentação.
 
 ## O que esperar no dashboard "Processamento de vídeos" (Grafana, `$namespace` = ambiente)
 

@@ -29,17 +29,17 @@ export type FilaMonitorada = { nome: string; nomeCompleto: string; url: string }
 /** Executa `fn` só se conseguir a trava; devolve se executou. */
 export type ComTrava = (fn: () => Promise<void>) => Promise<boolean>;
 
-const FILAS_DO_CONTRATO = ["processamento", "upload-eventos", "video-eventos", "notificacao"];
+const FILAS_MONITORADAS = ["processamento", "upload-eventos", "video-eventos", "notificacao"];
 
 /**
- * Deriva as filas do contrato (02-contratos §1) e suas DLQs a partir da URL da DLQ do processamento
+ * Deriva as filas e suas DLQs a partir da URL da DLQ do processamento
  * (`.../hck-fiapx-processamento-<env>-dlq`): mesmo prefixo, mesmo ambiente. Nome da métrica: sem prefixo e sem `-<env>`.
  */
 export function filasParaMetricas(urlDlqProcessamento: string | undefined): FilaMonitorada[] {
 	const encontrado = /^(.*\/)hck-fiapx-processamento-([^/-]+)-dlq$/.exec(urlDlqProcessamento ?? "");
 	if (!encontrado) return [];
 	const [, base, ambiente] = encontrado;
-	return FILAS_DO_CONTRATO.flatMap((nome) =>
+	return FILAS_MONITORADAS.flatMap((nome) =>
 		[nome, `${nome}-dlq`].map((n) => {
 			const nomeCompleto = n.endsWith("-dlq") ? `hck-fiapx-${n.slice(0, -4)}-${ambiente}-dlq` : `hck-fiapx-${n}-${ambiente}`;
 			return { nome: n, nomeCompleto, url: `${base}${nomeCompleto}` };
