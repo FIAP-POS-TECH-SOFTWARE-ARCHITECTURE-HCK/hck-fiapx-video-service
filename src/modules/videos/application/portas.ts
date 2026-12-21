@@ -39,6 +39,8 @@ export interface VideosRepositorio {
 	 */
 	expirarPendentes(limite: Date): Promise<{ id: string; usuarioId: string }[] | null>;
 	contarPorStatus(): Promise<Partial<Record<StatusVideo, number>>>;
+	/** Roda `fn` segurando a trava `chave` (advisory lock); devolve false, sem rodar, se outra réplica a tem. */
+	executarComTrava(chave: number, fn: () => Promise<void>): Promise<boolean>;
 }
 
 export type UploadPreAssinado = { url: string; campos: Record<string, string> };

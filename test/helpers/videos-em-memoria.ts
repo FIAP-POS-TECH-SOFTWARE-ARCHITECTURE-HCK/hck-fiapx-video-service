@@ -82,6 +82,12 @@ export class VideosEmMemoriaRepositorio implements VideosRepositorio {
 		return expirados;
 	}
 
+	async executarComTrava(_chave: number, fn: () => Promise<void>): Promise<boolean> {
+		if (this.travaOcupada) return false;
+		await fn();
+		return true;
+	}
+
 	async contarPorStatus(): Promise<Partial<Record<StatusVideo, number>>> {
 		const contagem: Partial<Record<StatusVideo, number>> = {};
 		for (const video of this.linhas.values()) contagem[video.status] = (contagem[video.status] ?? 0) + 1;
