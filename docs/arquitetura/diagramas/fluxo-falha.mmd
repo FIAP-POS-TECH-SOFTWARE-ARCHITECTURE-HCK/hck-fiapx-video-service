@@ -1,0 +1,35 @@
+sequenceDiagram
+    autonumber
+    participant QP as SQS processamento
+    participant P as processor
+    participant S3 as S3
+    participant DLQ as DLQ processamento
+    participant V as video-service
+    participant SE as SNS eventos
+    participant N as notification
+    participant M as Mailpit
+
+    alt arquivo que não é vídeo (erro permanente)
+        P->>QP: ReceiveMessage
+        P->>SE: ProcessamentoIniciado
+        P->>S3: GET do vídeo, ffprobe sem stream de vídeo
+        P->>SE: VideoFalhou { codigo: FORMATO_INVALIDO, motivo }
+        P->>S3: apaga o original
+        P->>QP: DeleteMessage (reentregar não resolve)
+        SE->>V: via SQS video-eventos → FALHOU (motivo visível na lista)
+        SE->>N: via SQS notificacao
+        N->>N: reserva o eventoId no DynamoDB (put condicional)
+        N->>M: e-mail com o motivo da falha
+    else erro de infraestrutura repetido (tentativas esgotadas)
+        loop 3 entregas
+            P->>QP: ReceiveMessage
+            P->>S3: falha transitória (S3, SNS, disco, pod morto)
+            P->>QP: ChangeMessageVisibility 30 s (volta para a fila)
+        end
+        QP->>DLQ: redrive (maxReceiveCount 3)
+        V->>DLQ: consumidor da DLQ
+        V->>V: FALHOU { codigo: ESGOTOU_TENTATIVAS } + outbox na mesma transação
+        V->>SE: VideoFalhou (relay do outbox)
+        SE->>N: via SQS notificacao
+        N->>M: e-mail com o motivo da falha
+    end

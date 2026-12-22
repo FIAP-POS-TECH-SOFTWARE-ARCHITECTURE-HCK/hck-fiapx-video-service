@@ -1,0 +1,24 @@
+stateDiagram-v2
+    [*] --> AGUARDANDO_UPLOAD: POST /api/videos
+    AGUARDANDO_UPLOAD --> NA_FILA: upload no S3
+    AGUARDANDO_UPLOAD --> PROCESSANDO: ProcessamentoIniciado
+    AGUARDANDO_UPLOAD --> CONCLUIDO: VideoProcessado
+    AGUARDANDO_UPLOAD --> FALHOU: VideoFalhou
+    AGUARDANDO_UPLOAD --> EXPIRADO: 60 min sem upload
+    NA_FILA --> PROCESSANDO: ProcessamentoIniciado
+    NA_FILA --> CONCLUIDO: VideoProcessado
+    NA_FILA --> FALHOU: VideoFalhou
+    PROCESSANDO --> PROCESSANDO: ProcessamentoIniciado (tentativa + 1)
+    PROCESSANDO --> CONCLUIDO: VideoProcessado
+    PROCESSANDO --> FALHOU: VideoFalhou
+    CONCLUIDO --> [*]: DELETE (zip junto)
+    FALHOU --> [*]: DELETE
+    EXPIRADO --> [*]: DELETE
+    note right of PROCESSANDO
+        DELETE responde 409
+        enquanto processa
+    end note
+    note left of CONCLUIDO
+        Estados finais ignoram eventos
+        atrasados ou repetidos
+    end note
