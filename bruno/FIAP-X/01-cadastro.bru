@@ -1,0 +1,28 @@
+meta {
+  name: 01 Cadastro
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{authUrl}}/api/auth/cadastro
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "nome": "Pessoa da Collection",
+    "email": "{{email}}",
+    "senha": "{{senha}}"
+  }
+}
+
+script:pre-request {
+  bru.setVar("email", `bruno+${Date.now()}@fiapx.local`);
+}
+
+assert {
+  res.status: eq 201
+  res.body.id: isString
+}

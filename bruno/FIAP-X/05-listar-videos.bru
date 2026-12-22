@@ -1,0 +1,26 @@
+meta {
+  name: 05 Listar vídeos
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{videoUrl}}/api/videos?pagina=1&tamanho=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  pagina: 1
+  tamanho: 20
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: eq 1
+  res.body.itens[0].id: eq {{videoId}}
+}

@@ -1,0 +1,24 @@
+meta {
+  name: 07 Download do zip
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{videoUrl}}/api/videos/{{videoId}}/download
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+assert {
+  res.status: eq 409
+  res.body.codigo: eq VIDEO_NAO_CONCLUIDO
+}
+
+docs {
+  Sem o upload, o vídeo não chega a CONCLUIDO e a resposta esperada é 409. Com um vídeo já processado, a resposta é 200 `{ url, expiraEm }` (GET pré-assinado de 5 minutos).
+}

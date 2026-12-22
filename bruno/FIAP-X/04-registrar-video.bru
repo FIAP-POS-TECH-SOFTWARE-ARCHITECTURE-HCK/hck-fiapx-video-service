@@ -1,0 +1,37 @@
+meta {
+  name: 04 Registrar vídeo
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{videoUrl}}/api/videos
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "nomeArquivo": "aula-01.mp4",
+    "tamanhoBytes": 1048576,
+    "contentType": "video/mp4"
+  }
+}
+
+script:post-response {
+  bru.setVar("videoId", res.body.videoId);
+}
+
+assert {
+  res.status: eq 201
+  res.body.status: eq AGUARDANDO_UPLOAD
+  res.body.upload.url: isString
+}
+
+docs {
+  Devolve o POST pré-assinado. O envio do arquivo ao S3 (multipart com todos os `upload.campos` e, por último, `file`) fica fora da collection: use a página web ou `scripts/carga/`.
+}
