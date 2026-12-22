@@ -1,0 +1,48 @@
+sequenceDiagram
+    autonumber
+    participant U as Navegador
+    participant W as web (BFF)
+    participant V as video-service
+    participant S3 as S3
+    participant SU as SNS uploads
+    participant QP as SQS processamento
+    participant P as processor (KEDA)
+    participant SE as SNS eventos
+    participant N as notification
+    participant M as Mailpit
+
+    U->>W: POST /bff/videos (cookie da sessão)
+    W->>V: POST /api/videos (Bearer)
+    V->>V: Video AGUARDANDO_UPLOAD
+    V-->>U: { videoId, upload: { url, campos } } (POST pré-assinado, 15 min)
+    U->>S3: POST multipart direto ao bucket (uploads/<usuarioId>/<videoId>.<ext>)
+    S3->>SU: ObjectCreated:Post
+    par fan-out
+        SU->>V: via SQS upload-eventos → NA_FILA
+    and
+        SU->>QP: evento do upload
+    end
+    Note over QP,P: KEDA sobe pods conforme a fila (1 mensagem por pod)
+    P->>QP: ReceiveMessage
+    P->>S3: HeadObject (metadata: e-mail, nome, nome do arquivo)
+    P->>SE: ProcessamentoIniciado
+    SE->>V: via SQS video-eventos → PROCESSANDO
+    loop a cada 60 s enquanto processa
+        P->>QP: ChangeMessageVisibility (+300 s)
+    end
+    P->>S3: GET do vídeo, ffprobe, ffmpeg fps=1 (PNG)
+    P->>S3: zip em streaming (upload multipart) em zips/<usuarioId>/<videoId>.zip
+    P->>SE: VideoProcessado
+    P->>S3: apaga o original
+    P->>QP: DeleteMessage
+    SE->>V: via SQS video-eventos → CONCLUIDO (invalida o cache)
+    SE->>N: via SQS notificacao (NOTIFICAR_SUCESSO)
+    N->>M: e-mail "seu zip está pronto"
+    loop a cada 5 s
+        U->>W: GET /bff/videos
+        W->>V: GET /api/videos (cache Redis 30 s)
+    end
+    U->>W: GET /bff/videos/:id/download
+    W->>V: GET /api/videos/:id/download
+    V-->>U: { url, expiraEm } (GET pré-assinado, 5 min)
+    U->>S3: GET do zip

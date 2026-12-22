@@ -1,0 +1,632 @@
+{
+	"openapi": "3.0.0",
+	"paths": {
+		"/api/videos": {
+			"post": {
+				"operationId": "VideosController_registrar",
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/RegistrarVideoDto"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VideoRegistradoResposta"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "EXTENSAO_NAO_SUPORTADA, TAMANHO_EXCEDIDO, CONTENT_TYPE_INVALIDO ou DADOS_INVALIDOS",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Token ausente, inválido ou expirado",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"summary": "Registra o vídeo e devolve o POST pré-assinado para o upload direto no S3",
+				"tags": [
+					"videos"
+				]
+			},
+			"get": {
+				"operationId": "VideosController_listar",
+				"parameters": [
+					{
+						"name": "pagina",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"minimum": 1,
+							"default": 1,
+							"type": "number"
+						}
+					},
+					{
+						"name": "tamanho",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"minimum": 1,
+							"maximum": 100,
+							"default": 20,
+							"type": "number"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PaginaVideosResposta"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Token ausente, inválido ou expirado",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"summary": "Lista os vídeos do usuário do token, mais novos primeiro",
+				"tags": [
+					"videos"
+				]
+			}
+		},
+		"/api/videos/{id}": {
+			"get": {
+				"operationId": "VideosController_consultar",
+				"parameters": [
+					{
+						"name": "id",
+						"required": true,
+						"in": "path",
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VideoDetalheResposta"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Token ausente, inválido ou expirado",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "VIDEO_NAO_ENCONTRADO (também para vídeo de outro usuário)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"summary": "Detalhe de um vídeo do usuário",
+				"tags": [
+					"videos"
+				]
+			},
+			"delete": {
+				"operationId": "VideosController_excluir",
+				"parameters": [
+					{
+						"name": "id",
+						"required": true,
+						"in": "path",
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "Excluído"
+					},
+					"401": {
+						"description": "Token ausente, inválido ou expirado",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "VIDEO_NAO_ENCONTRADO",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "VIDEO_EM_PROCESSAMENTO",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"summary": "Exclui o vídeo, o original e o zip",
+				"tags": [
+					"videos"
+				]
+			}
+		},
+		"/api/videos/{id}/download": {
+			"get": {
+				"operationId": "VideosController_download",
+				"parameters": [
+					{
+						"name": "id",
+						"required": true,
+						"in": "path",
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/LinkDownloadResposta"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Token ausente, inválido ou expirado",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "VIDEO_NAO_ENCONTRADO",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "VIDEO_NAO_CONCLUIDO",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErroResposta"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"summary": "Link de download do zip (GET pré-assinado de 5 minutos)",
+				"tags": [
+					"videos"
+				]
+			}
+		}
+	},
+	"info": {
+		"title": "FIAP X — video-service",
+		"description": "Registro dos vídeos, status, link do zip e exclusão. O arquivo não passa pela API: `POST /api/videos` devolve um POST pré-assinado e o cliente envia o vídeo direto ao S3 (multipart com todos os `upload.campos` e, por último, `file`).",
+		"version": "1",
+		"contact": {}
+	},
+	"tags": [],
+	"servers": [],
+	"components": {
+		"securitySchemes": {
+			"bearer": {
+				"scheme": "bearer",
+				"bearerFormat": "JWT",
+				"type": "http",
+				"description": "accessToken de POST /api/auth/login"
+			}
+		},
+		"schemas": {
+			"ErroResposta": {
+				"type": "object",
+				"properties": {
+					"statusCode": {
+						"type": "number",
+						"example": 404
+					},
+					"codigo": {
+						"type": "string",
+						"example": "VIDEO_NAO_ENCONTRADO"
+					},
+					"mensagem": {
+						"type": "string",
+						"example": "Vídeo não encontrado"
+					},
+					"correlacaoId": {
+						"type": "string",
+						"example": "5f0c9a52-3b1e-4c5d-9d7a-2f1e8b6c4a10"
+					}
+				},
+				"required": [
+					"statusCode",
+					"codigo",
+					"mensagem",
+					"correlacaoId"
+				]
+			},
+			"RegistrarVideoDto": {
+				"type": "object",
+				"properties": {
+					"nomeArquivo": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 255,
+						"example": "aula-01.mp4",
+						"description": "Extensões: mp4, avi, mov, mkv, wmv, flv, webm"
+					},
+					"tamanhoBytes": {
+						"type": "number",
+						"minimum": 1,
+						"example": 10485760,
+						"description": "Tamanho do arquivo; máximo de 500 MB (TAMANHO_MAXIMO_BYTES)"
+					},
+					"contentType": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 255,
+						"example": "video/mp4",
+						"description": "Precisa começar com video/"
+					}
+				},
+				"required": [
+					"nomeArquivo",
+					"tamanhoBytes",
+					"contentType"
+				]
+			},
+			"StatusVideo": {
+				"type": "string",
+				"enum": [
+					"AGUARDANDO_UPLOAD",
+					"NA_FILA",
+					"PROCESSANDO",
+					"CONCLUIDO",
+					"FALHOU",
+					"EXPIRADO"
+				]
+			},
+			"UploadPreAssinadoResposta": {
+				"type": "object",
+				"properties": {
+					"url": {
+						"type": "string",
+						"example": "https://hck-fiapx-videos-homolog-123456789012.s3.us-east-1.amazonaws.com/"
+					},
+					"campos": {
+						"type": "object",
+						"description": "Campos do formulário, enviados antes do arquivo (campo `file`), sem alteração",
+						"additionalProperties": {
+							"type": "string"
+						},
+						"example": {
+							"key": "uploads/<usuarioId>/<videoId>.mp4",
+							"Content-Type": "video/mp4",
+							"Policy": "...",
+							"X-Amz-Signature": "..."
+						}
+					}
+				},
+				"required": [
+					"url",
+					"campos"
+				]
+			},
+			"VideoRegistradoResposta": {
+				"type": "object",
+				"properties": {
+					"videoId": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"status": {
+						"example": "AGUARDANDO_UPLOAD",
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/StatusVideo"
+							}
+						]
+					},
+					"upload": {
+						"description": "POST pré-assinado do S3, válido por 15 minutos",
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/UploadPreAssinadoResposta"
+							}
+						]
+					}
+				},
+				"required": [
+					"videoId",
+					"status",
+					"upload"
+				]
+			},
+			"ErroVideoResposta": {
+				"type": "object",
+				"properties": {
+					"codigo": {
+						"type": "string",
+						"example": "FORMATO_INVALIDO"
+					},
+					"motivo": {
+						"type": "string",
+						"example": "O arquivo não contém um stream de vídeo"
+					}
+				},
+				"required": [
+					"codigo",
+					"motivo"
+				]
+			},
+			"VideoResumoResposta": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"nomeArquivo": {
+						"type": "string",
+						"example": "aula-01.mp4"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/StatusVideo"
+							}
+						]
+					},
+					"tamanhoBytes": {
+						"type": "number",
+						"example": 10485760
+					},
+					"quantidadeFrames": {
+						"type": "number",
+						"nullable": true,
+						"example": 600
+					},
+					"criadoEm": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"atualizadoEm": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"erro": {
+						"nullable": true,
+						"description": "Preenchido quando o status é FALHOU",
+						"type": "object",
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/ErroVideoResposta"
+							}
+						]
+					}
+				},
+				"required": [
+					"id",
+					"nomeArquivo",
+					"status",
+					"tamanhoBytes",
+					"quantidadeFrames",
+					"criadoEm",
+					"atualizadoEm"
+				]
+			},
+			"PaginaVideosResposta": {
+				"type": "object",
+				"properties": {
+					"itens": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/VideoResumoResposta"
+						}
+					},
+					"pagina": {
+						"type": "number",
+						"example": 1
+					},
+					"tamanho": {
+						"type": "number",
+						"example": 20
+					},
+					"total": {
+						"type": "number",
+						"example": 3
+					}
+				},
+				"required": [
+					"itens",
+					"pagina",
+					"tamanho",
+					"total"
+				]
+			},
+			"VideoDetalheResposta": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"nomeArquivo": {
+						"type": "string",
+						"example": "aula-01.mp4"
+					},
+					"status": {
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/StatusVideo"
+							}
+						]
+					},
+					"tamanhoBytes": {
+						"type": "number",
+						"example": 10485760
+					},
+					"quantidadeFrames": {
+						"type": "number",
+						"nullable": true,
+						"example": 600
+					},
+					"criadoEm": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"atualizadoEm": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"erro": {
+						"nullable": true,
+						"description": "Preenchido quando o status é FALHOU",
+						"type": "object",
+						"allOf": [
+							{
+								"$ref": "#/components/schemas/ErroVideoResposta"
+							}
+						]
+					},
+					"duracaoProcessamentoMs": {
+						"type": "number",
+						"nullable": true,
+						"example": 42000
+					},
+					"tentativas": {
+						"type": "number",
+						"example": 1,
+						"description": "Entregas da mensagem ao processor"
+					}
+				},
+				"required": [
+					"id",
+					"nomeArquivo",
+					"status",
+					"tamanhoBytes",
+					"quantidadeFrames",
+					"criadoEm",
+					"atualizadoEm",
+					"duracaoProcessamentoMs",
+					"tentativas"
+				]
+			},
+			"LinkDownloadResposta": {
+				"type": "object",
+				"properties": {
+					"url": {
+						"type": "string",
+						"description": "GET pré-assinado do zip, válido por 5 minutos"
+					},
+					"expiraEm": {
+						"type": "string",
+						"format": "date-time"
+					}
+				},
+				"required": [
+					"url",
+					"expiraEm"
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,471 @@
+{
+  "info": {
+    "name": "FIAP X",
+    "description": "Exportada da collection Bruno em bruno/FIAP-X. Rode na ordem (Collection Runner): o cadastro gera um e-mail novo, o login guarda o token e o registro guarda o videoId. Para homolog, troque authUrl e videoUrl pela URL do gateway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Cadastro",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "",
+        "url": {
+          "raw": "{{authUrl}}/api/auth/cadastro",
+          "protocol": "",
+          "host": [
+            "{{authUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "cadastro"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"Pessoa da Collection\",\n  \"email\": \"{{email}}\",\n  \"senha\": \"{{senha}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"email\", `bruno+${Date.now()}@fiapx.local`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"res.body.id é texto\", () => pm.expect(pm.response.json().id).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Login",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "",
+        "url": {
+          "raw": "{{authUrl}}/api/auth/login",
+          "protocol": "",
+          "host": [
+            "{{authUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"senha\": \"{{senha}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"token\", pm.response.json().accessToken);",
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"res.body.tokenType = Bearer\", () => pm.expect(pm.response.json().tokenType).to.eql(\"Bearer\"));",
+              "pm.test(\"res.body.expiresIn = 3600\", () => pm.expect(pm.response.json().expiresIn).to.eql(3600));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Minha conta",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "description": "",
+        "url": {
+          "raw": "{{authUrl}}/api/auth/me",
+          "protocol": "",
+          "host": [
+            "{{authUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "me"
+          ],
+          "query": [],
+          "variable": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"res.body.email = {{email}}\", () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"email\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Registrar vídeo",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "description": "Devolve o POST pré-assinado. O envio do arquivo ao S3 (multipart com todos os `upload.campos` e, por último, `file`) fica fora da collection: use a página web ou `scripts/carga/`.",
+        "url": {
+          "raw": "{{videoUrl}}/api/videos",
+          "protocol": "",
+          "host": [
+            "{{videoUrl}}"
+          ],
+          "path": [
+            "api",
+            "videos"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nomeArquivo\": \"aula-01.mp4\",\n  \"tamanhoBytes\": 1048576,\n  \"contentType\": \"video/mp4\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"videoId\", pm.response.json().videoId);",
+              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"res.body.status = AGUARDANDO_UPLOAD\", () => pm.expect(pm.response.json().status).to.eql(\"AGUARDANDO_UPLOAD\"));",
+              "pm.test(\"res.body.upload.url é texto\", () => pm.expect(pm.response.json().upload.url).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Listar vídeos",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "description": "",
+        "url": {
+          "raw": "{{videoUrl}}/api/videos?pagina=1&tamanho=20",
+          "protocol": "",
+          "host": [
+            "{{videoUrl}}"
+          ],
+          "path": [
+            "api",
+            "videos"
+          ],
+          "query": [
+            {
+              "key": "pagina",
+              "value": "1"
+            },
+            {
+              "key": "tamanho",
+              "value": "20"
+            }
+          ],
+          "variable": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"res.body.total = 1\", () => pm.expect(pm.response.json().total).to.eql(1));",
+              "pm.test(\"res.body.itens[0].id = {{videoId}}\", () => pm.expect(pm.response.json().itens[0].id).to.eql(pm.collectionVariables.get(\"videoId\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Consultar vídeo",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "description": "",
+        "url": {
+          "raw": "{{videoUrl}}/api/videos/{{videoId}}",
+          "protocol": "",
+          "host": [
+            "{{videoUrl}}"
+          ],
+          "path": [
+            "api",
+            "videos",
+            "{{videoId}}"
+          ],
+          "query": [],
+          "variable": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"res.body.status = AGUARDANDO_UPLOAD\", () => pm.expect(pm.response.json().status).to.eql(\"AGUARDANDO_UPLOAD\"));",
+              "pm.test(\"res.body.tentativas = 0\", () => pm.expect(pm.response.json().tentativas).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Download do zip",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "description": "Sem o upload, o vídeo não chega a CONCLUIDO e a resposta esperada é 409. Com um vídeo já processado, a resposta é 200 `{ url, expiraEm }` (GET pré-assinado de 5 minutos).",
+        "url": {
+          "raw": "{{videoUrl}}/api/videos/{{videoId}}/download",
+          "protocol": "",
+          "host": [
+            "{{videoUrl}}"
+          ],
+          "path": [
+            "api",
+            "videos",
+            "{{videoId}}",
+            "download"
+          ],
+          "query": [],
+          "variable": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"res.body.codigo = VIDEO_NAO_CONCLUIDO\", () => pm.expect(pm.response.json().codigo).to.eql(\"VIDEO_NAO_CONCLUIDO\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Excluir vídeo",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "description": "",
+        "url": {
+          "raw": "{{videoUrl}}/api/videos/{{videoId}}",
+          "protocol": "",
+          "host": [
+            "{{videoUrl}}"
+          ],
+          "path": [
+            "api",
+            "videos",
+            "{{videoId}}"
+          ],
+          "query": [],
+          "variable": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Excluir conta",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "description": "",
+        "url": {
+          "raw": "{{authUrl}}/api/auth/me",
+          "protocol": "",
+          "host": [
+            "{{authUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "me"
+          ],
+          "query": [],
+          "variable": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "authUrl",
+      "value": "http://localhost:3001",
+      "type": "default"
+    },
+    {
+      "key": "videoUrl",
+      "value": "http://localhost:3002",
+      "type": "default"
+    },
+    {
+      "key": "senha",
+      "value": "senha-da-collection-123",
+      "type": "default"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "videoId",
+      "value": "",
+      "type": "default"
+    }
+  ]
+}

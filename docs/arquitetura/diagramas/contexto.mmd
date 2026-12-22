@@ -1,0 +1,16 @@
+flowchart LR
+    usuario(["Usuário<br/>(navegador)"])
+    equipe(["Equipe do FIAP X<br/>(operação)"])
+
+    subgraph aws["AWS (Academy, us-east-1)"]
+        fiapx["<b>FIAP X</b><br/>envia vídeos, extrai 1 frame por segundo<br/>e entrega um .zip com os frames"]
+    end
+
+    email["Caixa de e-mail<br/>(Mailpit no cluster)"]
+    github["GitHub<br/>(código, CI/CD)"]
+
+    usuario -- "cadastro, login, envio de vídeos,<br/>status e download (HTTPS)" --> fiapx
+    fiapx -- "aviso de falha ou de zip pronto (SMTP)" --> email
+    usuario -. "lê o aviso" .-> email
+    equipe -- "dashboards e alertas (Grafana)" --> fiapx
+    github -- "deploy (GitHub Actions)" --> fiapx

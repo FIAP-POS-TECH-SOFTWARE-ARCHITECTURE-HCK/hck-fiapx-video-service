@@ -1,0 +1,57 @@
+flowchart LR
+    usuario(["Usuário<br/>(navegador)"])
+
+    subgraph borda["Borda"]
+        gw["API Gateway HTTP API<br/>hck-fiapx-api-&lt;env&gt;<br/>JWT authorizer em /api/videos"]
+        ingress["ingress-nginx<br/>(NLB interno, VPC link)"]
+    end
+
+    subgraph eks["EKS hck-fiapx-eks · namespaces homolog e prod"]
+        web["<b>hck-fiapx-web</b><br/>Nuxt SSR + BFF /bff/*"]
+        auth["<b>hck-fiapx-auth-service</b><br/>cadastro, login, JWT RS256"]
+        video["<b>hck-fiapx-video-service</b><br/>registro, status, download"]
+        processor["<b>hck-fiapx-processor</b><br/>ffmpeg, 1 vídeo por pod<br/>KEDA: 0..N pods pela fila"]
+        notification["<b>hck-fiapx-notification-service</b><br/>e-mail do resultado"]
+        redis[("Redis<br/>cache da listagem")]
+        mailpit["Mailpit<br/>SMTP + caixa de teste"]
+        prom["Prometheus + Grafana<br/>/metrics, dashboard, alertas"]
+    end
+
+    subgraph msg["Mensageria (SNS + SQS, toda fila com DLQ)"]
+        snsUp{{"SNS uploads"}}
+        qProc[["SQS processamento"]]
+        qUp[["SQS upload-eventos"]]
+        snsEv{{"SNS eventos"}}
+        qVid[["SQS video-eventos"]]
+        qNot[["SQS notificacao"]]
+    end
+
+    subgraph dados["Dados"]
+        s3[("S3<br/>uploads/ e zips/")]
+        rds[("RDS PostgreSQL<br/>banco por serviço e ambiente")]
+        dynamo[("DynamoDB<br/>notificações")]
+    end
+
+    usuario -- HTTPS --> gw --> ingress
+    ingress -- "/" --> web
+    ingress -- "/api/auth" --> auth
+    ingress -- "/api/videos" --> video
+    web -- "por dentro do cluster" --> auth
+    web -- "por dentro do cluster" --> video
+    usuario == "POST pré-assinado (vídeo)<br/>GET pré-assinado (zip)" ==> s3
+
+    s3 -- "ObjectCreated" --> snsUp
+    snsUp --> qProc --> processor
+    snsUp --> qUp --> video
+    processor -- "lê vídeo, grava zip" --> s3
+    processor -- "resultado" --> snsEv
+    auth -- "UsuarioExcluido" --> snsEv
+    video -- "VideoFalhou (DLQ)" --> snsEv
+    snsEv --> qVid --> video
+    snsEv --> qNot --> notification
+
+    auth --> rds
+    video --> rds
+    video --> redis
+    notification --> dynamo
+    notification -- SMTP --> mailpit

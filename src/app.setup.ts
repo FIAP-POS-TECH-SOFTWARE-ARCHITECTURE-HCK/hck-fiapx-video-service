@@ -5,6 +5,7 @@ import { ErroDominio } from "./common/errors/erro-dominio";
 import { FiltroErros } from "./common/errors/filtro-erros";
 import { correlacaoMiddleware } from "./common/logging/correlacao.middleware";
 import { medirRequisicoesMiddleware } from "./common/metrics/metricas";
+import { configurarSwagger } from "./common/openapi/openapi";
 
 const camposInvalidos = (erros: ValidationError[], prefixo = ""): string[] =>
 	erros.flatMap((erro) => {
@@ -30,6 +31,7 @@ export function configurarApp<T extends INestApplication>(app: T): T {
 		}),
 	);
 	app.useGlobalFilters(new FiltroErros());
+	configurarSwagger(app);
 	app.enableShutdownHooks();
 	return app;
 }
