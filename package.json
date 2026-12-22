@@ -24,7 +24,8 @@
 		"sonar:scan": "bash scripts/sonar-quality-gate.sh",
 		"test:contratos": "jest src/contratos",
 		"db:schema": "prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > db/schema.sql",
-		"db:migrate": "prisma migrate deploy"
+		"db:migrate": "prisma migrate deploy",
+		"openapi:exportar": "ts-node scripts/exportar-openapi.ts"
 	},
 	"dependencies": {
 		"@aws-sdk/client-cloudwatch": "^3.1194.0",
@@ -38,6 +39,7 @@
 		"@nestjs/core": "^11.2.12",
 		"@nestjs/platform-express": "^11.2.12",
 		"@nestjs/schedule": "^6.1.3",
+		"@nestjs/swagger": "^11.4.8",
 		"@prisma/client": "^6.19.3",
 		"ajv": "^8.20.0",
 		"ajv-formats": "^3.0.1",

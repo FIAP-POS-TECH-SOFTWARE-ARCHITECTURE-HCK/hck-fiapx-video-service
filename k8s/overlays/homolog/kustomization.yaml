@@ -15,3 +15,11 @@ patches:
       - op: add
         path: /spec/rules/0/host
         value: homolog.fiapx.interno
+  # Swagger UI em /api/videos/docs só em homolog (prod não serve a documentação).
+  - target:
+      kind: ConfigMap
+      name: hck-fiapx-video-service-config
+    patch: |-
+      - op: add
+        path: /data/SWAGGER_HABILITADO
+        value: "true"
