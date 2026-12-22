@@ -89,5 +89,9 @@
 		"prisma@6.19.3": true,
 		"@prisma/client@6.19.3": true,
 		"@prisma/engines@6.19.3": true
+	},
+	"overrides": {
+		"effect": "^3.22.6",
+		"deepmerge-ts": "^8.0.3"
 	}
 }
