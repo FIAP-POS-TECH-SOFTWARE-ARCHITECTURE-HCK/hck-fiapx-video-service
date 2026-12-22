@@ -22,7 +22,7 @@ Usuários e vídeos são relacionais e precisam de transação (mudança de stat
 
 - Um serviço não lê o banco do outro: `test/verificar-isolamento.sh` confere o `permission denied for database`.
 - A senha de cada banco e a chave JWT ficam no state do Terraform, num bucket privado, criptografado e versionado: risco aceito para não haver passo manual a cada conta nova.
-- O plano original previa ElastiCache. O padrão ficou no cluster porque o ElastiCache não está confirmado no Lab, e a troca é uma variável.
+- O ElastiCache foi considerado, mas o padrão ficou no cluster porque o ElastiCache não está confirmado no Lab, e a troca é uma variável.
 
 ## Implementação
 
