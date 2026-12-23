@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Teste do conferir-links.sh com um servidor HTTP local e uma pasta de clones falsa.
 # Uso: bash scripts/demo/test/conferir-links.test.sh   (precisa de node)
+# O padrão "condição && ok || falha" é seguro aqui: ok só imprime e sempre retorna 0.
+# shellcheck disable=SC2015
 set -uo pipefail
 
 AQUI="$(cd "$(dirname "$0")" && pwd)"

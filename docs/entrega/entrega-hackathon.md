@@ -108,11 +108,11 @@ Cobertura dos testes unitários, HTTP e BDD (`npm run test:cov`, branch `develop
 
 | Repositório          | Linhas | Branches | SonarQube                                                                                                                                              |
 | -------------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| auth-service         | 98,5%  | 85,1%    | [quality gate aprovado](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-auth-service/blob/main/docs/evidencias/sonar.png)         |
+| auth-service         | 98,5%  | 85,6%    | [quality gate aprovado](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-auth-service/blob/main/docs/evidencias/sonar.png)         |
 | video-service        | 99,9%  | 87,9%    | [quality gate aprovado](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-video-service/blob/main/docs/evidencias/sonar.png)        |
 | processor            | 99,8%  | 91,0%    | [quality gate aprovado](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-processor/blob/main/docs/evidencias/sonar.png)            |
-| notification-service | 100%   | 92,5%    | [quality gate aprovado](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-notification-service/blob/main/docs/evidencias/sonar.png) |
-| web                  | 99,0%  | 95,7%    | [quality gate aprovado](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-web/blob/main/docs/evidencias/sonar.png)                  |
+| notification-service | 100%   | 93,3%    | [quality gate aprovado](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-notification-service/blob/main/docs/evidencias/sonar.png) |
+| web                  | 99,0%  | 95,8%    | [quality gate aprovado](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-web/blob/main/docs/evidencias/sonar.png)                  |
 
 ## 7. Observabilidade
 
@@ -153,6 +153,10 @@ Detalhes:
 e [revisão OWASP](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-video-service/blob/main/docs/arquitetura/revisao-owasp.md).
 
 ## 9. Como rodar
+
+O [guia de execução](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-infra-db/blob/main/docs/guia-de-execucao.md)
+leva do zero (ferramentas e clone dos 8 repositórios) até o sistema rodando, localmente ou numa conta AWS própria.
+Resumo:
 
 - **Localmente** (Docker Compose, MiniStack, os 4 serviços e a web):
   [`hck-fiapx-web/scripts/ambiente-e2e.sh`](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-web/blob/main/scripts/ambiente-e2e.sh).
