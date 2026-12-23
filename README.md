@@ -92,6 +92,9 @@ Em `GET /metrics`, além das métricas padrão do Node e do HTTP:
 
 ## Como rodar localmente
 
+> Primeira vez no projeto? O [guia de execução](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-infra-db/blob/main/docs/guia-de-execucao.md) mostra o passo a passo do zero: clonar os repositórios, rodar
+> tudo localmente e subir numa conta do AWS Academy.
+
 **Só este serviço**, com as dependências do `docker-compose.dev.yml` (Postgres, Redis, MiniStack e Mailpit):
 
 ```bash
@@ -177,5 +180,5 @@ Os valores locais estão em [`.env.example`](.env.example). Na nuvem, os segredo
   [ADRs](docs/arquitetura/adr/), [segurança e LGPD](docs/arquitetura/seguranca-e-lgpd.md), [revisão OWASP](docs/arquitetura/revisao-owasp.md)
 - [Arquitetura deste serviço](docs/arquitetura/visao-geral.md#3-containers) e [OpenAPI](docs/openapi.json)
 - Banco: [`prisma/schema.prisma`](prisma/schema.prisma), [`prisma/migrations/`](prisma/migrations/), [`db/schema.sql`](db/schema.sql)
-- Teste de carga: [`scripts/carga/`](scripts/carga/README.md)
+- Teste de carga: [`scripts/carga/`](scripts/carga/README.md); preparação da demo: [`scripts/demo/`](scripts/demo/README.md)
 - Organização: [FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK)

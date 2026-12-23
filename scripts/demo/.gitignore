@@ -1,0 +1,5 @@
+# Gerados pelo preparar-demo.sh (não versionar)
+.senha-demo
+.port-forwards.pid
+arquivos/*
+!arquivos/README.md
