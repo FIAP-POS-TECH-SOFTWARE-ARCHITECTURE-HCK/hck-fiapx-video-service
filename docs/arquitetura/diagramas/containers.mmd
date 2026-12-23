@@ -1,4 +1,11 @@
-flowchart LR
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: false
+    nodePlacementStrategy: BRANDES_KOEPF
+---
+flowchart TB
     usuario(["Usuário<br/>(navegador)"])
 
     subgraph borda["Borda"]
@@ -6,7 +13,7 @@ flowchart LR
         ingress["ingress-nginx<br/>(NLB interno, VPC link)"]
     end
 
-    subgraph eks["EKS hck-fiapx-eks · namespaces homolog e prod"]
+    subgraph eks["EKS hck-fiapx-eks (homolog e prod)"]
         web["<b>hck-fiapx-web</b><br/>Nuxt SSR + BFF /bff/*"]
         auth["<b>hck-fiapx-auth-service</b><br/>cadastro, login, JWT RS256"]
         video["<b>hck-fiapx-video-service</b><br/>registro, status, download"]
