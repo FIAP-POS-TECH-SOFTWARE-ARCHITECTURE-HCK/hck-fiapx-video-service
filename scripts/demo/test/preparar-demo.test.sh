@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Teste do preparar-demo.sh sem cluster: kubectl e smoke falsos, gateway pelo mock do teste de carga.
 # Uso: bash scripts/demo/test/preparar-demo.test.sh   (precisa de node e ffmpeg)
+# O padrão "condição && ok || falha" é seguro aqui: ok só imprime e sempre retorna 0.
+# shellcheck disable=SC2015
 set -uo pipefail
 
 AQUI="$(cd "$(dirname "$0")" && pwd)"
@@ -27,9 +29,15 @@ subir_mock() {
 	echo "mock não subiu" >&2
 	exit 1
 }
+# matar_pids <arquivo>: encerra os PIDs listados, um por linha
+matar_pids() {
+	[ -f "$1" ] || return 0
+	while read -r p; do kill "$p" 2>/dev/null; done <"$1"
+}
+# shellcheck disable=SC2329 # chamada pelo trap
 limpar() {
 	parar_mock
-	[ -f "$TMP/caso/.port-forwards.pid" ] && kill $(cat "$TMP/caso/.port-forwards.pid") 2>/dev/null
+	matar_pids "$TMP/caso/.port-forwards.pid"
 	rm -rf "$TMP"
 }
 trap limpar EXIT
@@ -80,7 +88,7 @@ dur="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$TMP/caso/arq
 dur="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$TMP/caso/arquivos/video-01.mp4" 2>/dev/null | cut -d. -f1)"
 [ "$dur" = "30" ] && ok "video-01.mp4 tem 30 s" || falha "video-01.mp4 tem 30 s" "duração: ${dur:-?}"
 if ffprobe -v error "$TMP/caso/arquivos/documento.mp4" >/dev/null 2>&1; then falha "documento.mp4 não é vídeo"; else ok "documento.mp4 não é vídeo"; fi
-[ "$(ls "$TMP/caso/carga"/video-*.mp4 2>/dev/null | wc -l)" -ge 2 ] && ok "gera os vídeos da carga" || falha "gera os vídeos da carga"
+[ "$(find "$TMP/caso/carga" -maxdepth 1 -name 'video-*.mp4' | wc -l)" -ge 2 ] && ok "gera os vídeos da carga" || falha "gera os vídeos da carga"
 [ -s "$TMP/caso/.senha-demo" ] && ok "guarda a senha do usuário de demo" || falha "guarda a senha do usuário de demo"
 senha="$(cat "$TMP/caso/.senha-demo")"
 s="$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' \
@@ -95,7 +103,7 @@ grep -q "port-forward svc/kube-prometheus-stack-grafana 3005:80 -n monitoramento
 grep -q "port-forward svc/hck-fiapx-mailpit 8025:8025 -n prod" "$TMP/caso/chamadas.log" \
 	&& ok "port-forward do Mailpit de prod na 8025" || falha "port-forward do Mailpit de prod na 8025"
 vivos=0
-for p in $(cat "$TMP/caso/.port-forwards.pid" 2>/dev/null); do kill -0 "$p" 2>/dev/null && vivos=$((vivos + 1)); done
+while read -r p; do kill -0 "$p" 2>/dev/null && vivos=$((vivos + 1)); done <"$TMP/caso/.port-forwards.pid"
 [ "$vivos" = "2" ] && ok "port-forwards seguem vivos depois do script" || falha "port-forwards seguem vivos depois do script" "vivos: $vivos"
 grep -q "http://localhost:3005" "$TMP/saida" && grep -q "http://localhost:8025" "$TMP/saida" \
 	&& ok "imprime as URLs do Grafana e do Mailpit" || falha "imprime as URLs do Grafana e do Mailpit"
@@ -112,7 +120,7 @@ if [ "$codigo" = "0" ]; then ok "sai com 0"; else falha "sai com 0" "código $co
 antigos_vivos=0
 for p in $pids_antigos; do kill -0 "$p" 2>/dev/null && antigos_vivos=$((antigos_vivos + 1)); done
 [ "$antigos_vivos" = "0" ] && ok "encerra os port-forwards da rodada anterior" || falha "encerra os port-forwards da rodada anterior"
-kill $(cat "$TMP/caso/.port-forwards.pid") 2>/dev/null
+matar_pids "$TMP/caso/.port-forwards.pid"
 
 echo
 echo "# 2b. arquivo de senha perdido com a conta já criada"
@@ -124,7 +132,7 @@ rm -f "$TMP/caso/.senha-demo"
 EMAIL_DEMO=demo2@fiapx.local rodar prod
 [ "$codigo" = "0" ] && grep -q "demo2@fiapx.local" "$TMP/saida" \
 	&& ok "EMAIL_DEMO troca o usuário de demo" || falha "EMAIL_DEMO troca o usuário de demo" "código $codigo; $(tail -3 "$TMP/saida")"
-kill $(cat "$TMP/caso/.port-forwards.pid") 2>/dev/null
+matar_pids "$TMP/caso/.port-forwards.pid"
 
 echo
 echo "# 3. homolog: carga de 20 e Mailpit de homolog"
@@ -132,7 +140,7 @@ EMAIL_DEMO=demo2@fiapx.local rodar homolog
 grep -q "port-forward svc/hck-fiapx-mailpit 8025:8025 -n homolog" "$TMP/caso/chamadas.log" \
 	&& ok "port-forward do Mailpit de homolog" || falha "port-forward do Mailpit de homolog"
 grep -q "QUANTIDADE=20 carga.js" "$TMP/saida" && ok "k6 com 20 vídeos em homolog" || falha "k6 com 20 vídeos em homolog"
-kill $(cat "$TMP/caso/.port-forwards.pid") 2>/dev/null
+matar_pids "$TMP/caso/.port-forwards.pid"
 
 echo
 echo "# 4. node fora do ar"
