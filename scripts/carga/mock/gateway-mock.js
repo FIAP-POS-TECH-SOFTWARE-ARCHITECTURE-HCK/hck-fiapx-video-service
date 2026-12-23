@@ -1,4 +1,4 @@
-// Gateway falso para testar carga.js sem cluster: cadastro/login/registro/upload/lista/exclusão.
+// Gateway falso para testar carga.js e o preparar-demo.sh sem cluster: cadastro/login/registro/upload/lista/consulta/exclusão.
 // node gateway-mock.js  (PORT=8080, MOCK_FALHAR=1 faz o 1º vídeo terminar FALHOU, MOCK_5XX=1 devolve 500 no login,
 // MOCK_429=1 devolve 429 no 1º login de cada e-mail; limite de 5/min por e-mail)
 const http = require("node:http");
@@ -95,6 +95,14 @@ http.createServer(async (req, res) => {
     });
     const tamanho = Number(url.searchParams.get("tamanho") || 20), pagina = Number(url.searchParams.get("pagina") || 1);
     return enviar(res, 200, { itens: itens.slice((pagina - 1) * tamanho, pagina * tamanho), pagina, tamanho, total: itens.length });
+  }
+  const porId = /^GET \/api\/videos\/([0-9a-f-]{36})$/.exec(rota);
+  if (porId) {
+    const id = usuarioDe(req);
+    if (!id) return enviar(res, 401, { codigo: "NAO_AUTORIZADO" });
+    const v = videos.get(porId[1]);
+    if (!v || v.usuarioId !== id) return enviar(res, 404, { codigo: "VIDEO_NAO_ENCONTRADO" });
+    return enviar(res, 200, { id: porId[1], nomeArquivo: v.nome, status: statusDe(v), tamanhoBytes: v.tamanho });
   }
   if (rota === "GET /__estado") return enviar(res, 200, { excluidos, usuariosAtivos: [...usuarios.values()].filter((u) => !u.excluido).length, videos: videos.size });
   enviar(res, 404, { codigo: "NAO_ENCONTRADO" });
