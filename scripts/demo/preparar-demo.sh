@@ -127,7 +127,7 @@ bash "$GERAR_VIDEOS" 3 30 "$PASTA_ARQUIVOS" >/dev/null || erro "falha ao gerar o
 bash "$GERAR_VIDEOS" 1 120 "$TMP/2min" >/dev/null || erro "falha ao gerar o vídeo de 2 min"
 mv "$TMP/2min/video-01.mp4" "$PASTA_ARQUIVOS/video-2min.mp4"
 printf 'Este arquivo é texto com extensão .mp4: o processamento deve terminar em Falhou.\n' >"$PASTA_ARQUIVOS/documento.mp4"
-existentes="$(ls "$PASTA_CARGA"/video-*.mp4 2>/dev/null | wc -l | tr -d ' ')"
+existentes="$(find "$PASTA_CARGA" -maxdepth 1 -name 'video-*.mp4' 2>/dev/null | wc -l | tr -d ' ')"
 if [ "$existentes" -lt "$QUANTIDADE_CARGA" ]; then
 	bash "$GERAR_VIDEOS" "$QUANTIDADE_CARGA" 30 "$PASTA_CARGA" >/dev/null || erro "falha ao gerar os vídeos da carga"
 fi
@@ -172,7 +172,7 @@ s="$(req DELETE /api/auth/me -H "Authorization: Bearer $TOKEN_AQUECIMENTO")"
 
 etapa "5. port-forwards"
 if [ -s "$ARQUIVO_PIDS" ]; then
-	kill $(cat "$ARQUIVO_PIDS") 2>/dev/null || true
+	while read -r p; do kill "$p" 2>/dev/null || true; done <"$ARQUIVO_PIDS"
 	sleep 1
 fi
 : >"$ARQUIVO_PIDS"
@@ -183,9 +183,9 @@ abrir() {
 abrir svc/kube-prometheus-stack-grafana 3005:80 monitoramento
 abrir svc/hck-fiapx-mailpit 8025:8025 "$AMBIENTE"
 sleep 2
-for p in $(cat "$ARQUIVO_PIDS"); do
+while read -r p; do
 	kill -0 "$p" 2>/dev/null || erro "um port-forward caiu logo ao abrir (porta 3005 ou 8025 já em uso?)"
-done
+done <"$ARQUIVO_PIDS"
 echo "ok: port-forwards no ar (PIDs em $ARQUIVO_PIDS)"
 
 cat <<EOF
