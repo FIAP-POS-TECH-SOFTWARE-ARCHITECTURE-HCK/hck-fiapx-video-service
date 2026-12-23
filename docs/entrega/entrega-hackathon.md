@@ -154,6 +154,10 @@ e [revisão OWASP](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hc
 
 ## 9. Como rodar
 
+O [guia de execução](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-infra-db/blob/main/docs/guia-de-execucao.md)
+leva do zero (ferramentas e clone dos 8 repositórios) até o sistema rodando, localmente ou numa conta AWS própria.
+Resumo:
+
 - **Localmente** (Docker Compose, MiniStack, os 4 serviços e a web):
   [`hck-fiapx-web/scripts/ambiente-e2e.sh`](https://github.com/FIAP-POS-TECH-SOFTWARE-ARCHITECTURE-HCK/hck-fiapx-web/blob/main/scripts/ambiente-e2e.sh).
   Cada repositório explica no README como rodar e testar o próprio serviço.
